@@ -1,0 +1,47 @@
+---
+tags: [history]
+updated: 2026-12-08
+---
+# Timeline
+
+What happened when, 2026–27 season. The full detail is in `FTC_HANDOFF.md`.
+
+## September
+- **09-30** Upgraded to **FTC SDK 12.0 / Pedro 3.0.1** by merging Pedro's Quickstart. First team code: field-centric drive, CROSS auto-turn, [[PIDController]], test OpModes. ✅ all on the robot.
+- **09-30** [[Ball Detect TeleOp]]: purple balls found and aimed at. ✅
+
+## October
+- **10-01** Ball Detect: green balls, closest ball, FOLLOW and HIT modes. ✅ Main auto-turn retuned (`KP` 0.005, 1°).
+- **10-07** Lost-ball chase (FOLLOW), [[WhiteBalanceProcessor]] for yellow room light.
+- **10-08** Loop speed display.
+- **10-09** [[Heading Hold]].
+- **10-12** SHARE stabilization switch. `FEATURE_LIST.md` started.
+
+## November
+- **11-11** **Main TeleOp rewritten** as the match-only OpMode; the old one became [[Test TeleOp]]. New season → **yellow balls**. [[Ball Grab]] built; the SDK's YELLOW matched the floor, so we made our own color range + [[ColorSampler]]. ✅ **Ball grab worked on the robot.** Shooter changed many times (rpm, gear ratio, direction).
+- **11-12** Everything committed and pushed (`023f598`). `CLAUDE.md`, handoff and the Wi-Fi script moved into the repo.
+- **11-16** [[Point Turning]] (TRIANGLE), [[Servo s0]] (CROSS), **one-motor [[Shooter]]**, version line in telemetry. Started the [[Branches and GitHub|branch workflow]].
+- **11-18** Two [[Odometry Pods]] + [[Odometry Test]]. Both read 0.
+- **11-19** Loose encoder cable found and fixed. **Real DS config** written down ([[Robot Configuration]]); pods now read by hub + port.
+- **11-23** Shooting "hiccups" removed (steady 0.7). Servo position 1 = 0.5. **Third [[Intake]] stage** (`m3`) added in the middle. This vault created.
+- **11-27** Front ball arm with two servos ([[Arm Servos sL sR]]). **Servo Test** OpMode to find their directions and sync positions.
+- **11-27** (later) sync found (sR 0 = sL 0.09). **Main TeleOp:** the ball arm replaces [[Servo s0]]; CROSS = UP (0) ↔ DOWN (0.5).
+- **11-30** New ball arm UP position: **sR 0.07 = sL 0.10** (offset 0.03). `ARM_DOWN` 0.557 (set by the team).
+- **11-30** (later) On CROSS the arm went the **wrong way**. Servo Test now starts at the synced UP and DPAD moves both servos together, to find DOWN.
+- **11-30** (later) Team set the arm to UP 0.4 / DOWN 0. **Pickup = only the 1st stage** (`m0`); `m3` spins only while shooting.
+- **11-30** (later) Shooting: middle stage `m3` at **full power**.
+- **12-01** Two camera pitch servos `s2L` / `s2R` ([[Camera Servos s2L s2R]]) + **Camera Servo Test**.
+- **12-01** (later) Camera sync s2R 0.10 = s2L 0.13. **Main:** CIRCLE = camera DOWN (0) ↔ UP (0.4); **startup check** at INIT (shooter → m1 → m3 → m0 → arm → camera).
+- **12-02** **Main:** [[AprilTag Aim]]: camera UP + HOME turns the robot to face the BioBuzz AprilTags (only turns, never drives). HOME with the camera DOWN is still the [[Ball Grab]].
+- **12-07** **Main:** pickup now spins stages 1 + 2 (`m0` + `m3`, 0.7 each). Shooting powers per stage: `m0` 0.5, `m3` 0.7, `m1` 0.3.
+- **12-07** (later) Back to pickup = only `m0` (m3 during pickup was not good). Shooting: `m0` 0.5, `m3` 0.5, `m1` 0.3. [[Shooter]] 2500 → **2400 rpm**.
+- **12-07** (later) Team set [[Shooter]] to 2000 rpm. **Temporary:** RIGHT / LEFT BUMPER = shooter + / − 50 rpm, to find the right speed.
+- **12-07** (later) [[Shooter]] **2550 rpm** found with the bumpers; bumper adjustment commented out. **Odometry:** goBILDA Pinpoint on Expansion Hub I2C bus 1, pods plugged into it (CAD v10 offsets), position in Main telemetry; SQUARE = drive home (temporary). Camera UP 0.4 → **0.24**. [[AprilTag Aim]] fixed (tags only come as groups) + distance / bearing / tag yaw readout.
+- **12-07** (later) **Main slimmed down:** only driving, intake / shooting, arm, camera, AprilTags, odometry. Ball grab, color tools and startup check moved to the new [[Secondary TeleOp]] (full copy). Telemetry only shooter / AprilTags / odometry (rest commented out). **Arm DOWN = intake spins.** Odometry Y flipped (REVERSED). Camera UP 0.24 → **0.30**.
+- **12-07** (even later) **Heading from the Pinpoint:** Main's driving (field-centric, heading hold, POINT turning) now uses the Pinpoint's gyro instead of the REV IMU (`HEADING_FROM_PINPOINT`, REV IMU if no Pinpoint). OPTIONS no longer resets the gyro, it just remembers a new "forward". New [[Pinpoint Calibration]] OpMode: directions, counts per mm, pod offsets (180° spin), yaw scalar.
+- **12-07** (last) **Startup check removed completely** (also from [[Secondary TeleOp]]): nothing may move during INIT in a match, it took long, and the robot must stand still while the Pinpoint gyro calibrates at INIT.
+- **12-07** (night) **Go home = PD controller** (shared `GoToPose`, also used by the new [[Go Home Tuner]] OpMode). Main: **loop speed counter** back, MANUAL bulk reads, camera live view off, a single bad Pinpoint read no longer cancels go home, "odometry bad reads" counter. Robot disconnects since the Pinpoint: see [[Robot Disconnects]].
+- **12-07** (night, later) **Full odometry reset at INIT** in every Pinpoint OpMode (`PinpointReset`): a new OpMode drove off "like crazy" because old odometry numbers survived (see [[Lessons Learned]]). Main go home: 8 s timeout, stops if the odometry is stuck.
+- **12-07** (night, last) **Competition prep in Main:** [[Auto Shooting]] (RIGHT TRIGGER: drive to the nearest shooting spot, turn, AprilTag position fix, feed 5 s, back to pickup; pushed = pause + drive back; LEFT TRIGGER = cancel), **start positions** chosen with LB / RB at INIT (KÉK 1/2, PIROS 1/2) + our field coordinates (`FieldLocalizer`), **speed modes** (RB = SPEED 2, LB = precise half), intake on from START, camera UP at START, DPAD UP = 5 s feeding right here. Shooting spots, start positions, camera angle and tag field positions still have to be measured.
+- **12-07** (night, very last) **Shooter soft start + aggressive control** (own controller: 0 → 2550 rpm in 3.5 s, then full power when 100 rpm too slow, big P + I otherwise), **power ramp for every other motor** (`PowerRamp`, +0.1 per loop, stopping at once), **AprilTag fix only saved during a shot**, applied at the next RT / SQUARE (the robot never moves away from its shooting spot).
+- **12-08** **Pedro odometry + Panels:** Main's position comes from [[Pedro Pathing]]'s Pinpoint localizer (settings in `pedro/Constants.java`), live field view at http://192.168.43.1:8001. **Power ramp removed** (laggy driving; shooter soft start kept). **AprilTag position fix removed** (nothing moves the position at the shooting spot). **Slow self-turning found:** the gyro calibrated while the robot was pushed; the reset now only accepts a still calibration (TRIANGLE in INIT = recalibrate). **RUNAWAY STOP** for auto shooting / go home. **Robot crash loop every minute fixed** (old OnBot Java jars, see [[Robot Disconnects]]). Later: the pods are **goBILDA 4-Bar pods**, counts per mm 51.33 → 19.89 (distances had read ~2.6× too short). Then: **laptop gamepad** drives Main through Panels (`PC_GAMEPAD`, practice only).

@@ -1,0 +1,103 @@
+---
+tags: [todo, untested]
+updated: 2026-12-08
+---
+# Robot Test Checklist
+
+Everything that compiles but hasn't been tried on the robot yet. Tick the box when it works (click it in reading view), then drop "(untested)" in `FEATURE_LIST.md` and the feature's note.
+
+## Auto shooting, start positions, speed modes ([[Auto Shooting]], 2026-12-07j)
+- [ ] INIT: LB / RB go through KÉK 1, KÉK 2, PIROS 1, PIROS 2 on the DS; nothing moves
+- [ ] After START at each start position: left stick forward = away from the driver (red: toward column F, blue: toward column A)
+- [ ] "field pos" matches the real place on the field (tape measure) after a drive
+- [ ] RB = SPEED 2 (short buzz), LB = precise half power (long buzz)
+- [ ] Intake `m0` spins from START; DPAD DOWN off / on; camera is UP at START
+- [ ] Measure `CAMERA_PITCH_UP_DEG`, `CAMERA_FORWARD_CM / LEFT_CM / YAW_DEG`, our center-to-wall distance (`START_X/Y_CM`)
+- [ ] Check `SHOOTER_DIRECTION_DEG` (0 = balls leave over the front / intake side)
+- [ ] Find the best shooting spot for each cell, copy "field pos" → `SPOT_X/Y_CM`, `SPOT_AIM_DEG`
+- [ ] RT: drives to the spot, turns, feeds 5 s, back to pickup by itself
+- [ ] Push the robot > 5 cm while feeding: feeding stops at once, it drives back, then finishes the 5 s
+- [ ] LT cancels in every step (driving, feeding); DPAD UP feeds 5 s right here and stops by itself
+- [ ] At the spot nothing moves the robot's position (no camera fix since 2026-12-08): the Panels dot stays put while it shoots
+- [ ] RUNAWAY STOP: if RT drives AWAY from the spot it stops after 30 cm with a long buzz (if it happens: a pod direction or `SHOOTER_DIRECTION_DEG` is wrong, tell Claude)
+- [ ] Shooter soft start: about 3.5 s to 2550 rpm after START, then "aggressive"; rpm drop during a 5 s burst stays small (tune `SHOOTER_HARD_KP/KI`, `SHOOTER_KF`)
+- [ ] Driving feels direct again (power ramp removed 2026-12-08), no lag on the sticks
+
+## Pedro odometry + Panels field view (2026-12-08, [[Pedro Pathing]])
+- [ ] Robot app stays up (no crash every minute; fixed 2026-12-08 by moving old OnBot Java jars, see [[Robot Disconnects]])
+- [ ] Laptop on the robot Wi-Fi: http://192.168.43.1:8001 opens Panels; Field tab shows the robot after INIT of Main
+- [ ] INIT with the robot still: "gyro calibration" says OK. Push it during INIT's first second: it says "the robot MOVED"; TRIANGLE (still) fixes it
+- [ ] Stand still 30 s after INIT: heading stays put (no drift warning), the robot does not turn by itself after START
+- [ ] goBILDA 4-Bar pods (19.89 counts/mm, 2026-12-08b): after INIT "pods since reset" counts start at 0; push left: Y pod goes UP (+)
+- [ ] Push forward 100 cm: "pods since reset" X ≈ 100 (about 19,900 counts) and the Panels dot moves the same way as the real robot (else directions / `FIELD_VIEW_ROTATED_180`)
+- [ ] Push left: field pos moves left as seen from the robot; spin 5 turns: X / Y stay within a few cm
+- [ ] Check `SHOOTER_DIRECTION_DEG` (the CAD shows the shooter at the BACK, so probably 180)
+
+## Laptop gamepad (2026-12-08c, [[Gamepad - Main TeleOp]])
+- [ ] Laptop gamepad: left stick up = robot drives away from the driver (same as the DS gamepad); buttons work (CROSS arm, RT shooting, LT cancel)
+- [ ] Holding the stick steady keeps the robot moving smoothly (no stutter); note the delay
+- [ ] Switch to another browser tab while driving: the robot stops within a moment
+- [ ] `PC_GAMEPAD` false before the competition
+
+## Intake and shooting ([[Intake]], [[Shooter]])
+- [ ] Shooter on the other side (2026-12-08e): spins the right way (`M2_DIRECTION` FORWARD), the telemetry rpm reaches 2550 and says AT SPEED (speed read through the Expansion Hub encoder port 0 = mec0), no "NO ENCODER"; the front-left wheel still drives normally
+- [ ] DPAD DOWN: only stage 1 (`m0`) pulls balls in, stages 2 + 3 (`m3`, `m1`) stay still
+- [ ] **New `m3` spins the right way** (else flip `M3_DIRECTION`)
+- [ ] DPAD UP: all three feed the balls into the shooter
+- [ ] Shooter direction right (`M2_DIRECTION`)
+- [ ] Shooter reaches 2550 rpm and shows **AT SPEED**
+- [x] RIGHT / LEFT BUMPER: best shooter speed found: 2550 rpm (2026-12-07), adjustment commented out
+- [ ] Shooter gets back to speed fast after each ball (tune `SHOOTER_HARD_KP/KI`, since 2026-12-07k)
+
+## Driving ([[Heading Hold]], [[Point Turning]], [[Drivetrain]])
+- [ ] Heading hold twist test: twist by hand, robot pushes back
+- [ ] POINT mode: robot faces where the right stick points, no overshoot
+- [ ] Wheel map still right after the 11-19 port change (`mec1` on Control Hub port 1?)
+
+## Ball arm in Main ([[Arm Servos sL sR]])
+- [ ] Servo Test: find the in-sync DOWN numbers (sR / sL), starting from UP with DPAD
+- [ ] CROSS: arm goes DOWN to about the right angle (`ARM_UP` 0.4 → `ARM_DOWN` 0) and back UP, no buzzing at either end
+- [ ] Arm DOWN: the intake (`m0`) spins by itself; arm UP: it stops (unless DPAD DOWN had turned it on); DPAD UP still shoots
+
+## Arm servos ([[Arm Servos sL sR]])
+- [x] Servo Test: find which servo needs REVERSE (sL, 2026-11-27)
+- [x] Servo Test: find the sL / sR positions where the arm is in sync (now sR 0.07 = sL 0.10, 2026-11-30)
+
+## Camera pitch ([[Camera Servos s2L s2R]])
+- [x] Camera Servo Test: which servo needs REVERSE (s2L, 2026-12-01)
+- [x] Camera Servo Test: in-sync positions (s2R 0.10 = s2L 0.13, 2026-12-01)
+- [ ] Main: CIRCLE tilts the camera DOWN (0) ↔ UP (0.30 since 12-07), no buzzing; ball grab still finds balls with the camera DOWN
+- [ ] Main + Secondary: **nothing moves during INIT** (no startup check any more since 2026-12-07); shooter, arm and camera only start at START
+- [ ] Main: camera UP: a line "RED SCORING (..% of its tags): distance / bearing / tag yaw" appears when the red basket is in view; camera UP + HOME = [[AprilTag Aim]]: the robot turns to face them and stops turning when centered, never drives; HOME / right stick / CIRCLE stop it
+- [ ] Write down the s2L / s2R ports in [[Robot Configuration]]
+
+## Ball grab ([[Ball Grab]], [[Ball Detection]])
+- [ ] Full-circle search finds balls
+- [ ] 0.45 s push stops in the right place
+- [ ] Lost-ball chase in Main
+- [ ] Gentle white balance doesn't make the picture blue
+- [ ] Color probe: measure the real ball Y / Cr / Cb and tighten the range
+- [ ] Measure `CALIBRATION_RADIUS_PX` (ball radius at 30 cm)
+
+## Odometry ([[Odometry Test]])
+- [ ] Sign check (forward → X up, left → Y up)
+- [ ] 100 cm calibration of both pods
+- [ ] 5-turn spin test
+
+## Before a competition
+- [ ] `@Disabled` on [[Ball Detect TeleOp]] (and other test OpModes)
+- [ ] Deploy `master`, check `CODE_VERSION` on the DS
+
+## Odometry: goBILDA Pinpoint ([[Odometry Pods]], since 2026-12-07)
+- [ ] DS config: Expansion Hub → I2C Bus 1 → "goBILDA® Pinpoint Odometry Computer", name `pinpoint`; telemetry "odometry" says READY
+- [ ] Drive around in an OpMode, then start a NEW OpMode (robot still at INIT): odometry shows X 0 / Y 0 / heading 0, no "RESET FAILED", and nothing drives off by itself
+- [ ] During INIT push the robot forward (intake first): X goes up; push it left: Y goes up (Y was backwards, flipped to REVERSED 2026-12-07: check again)
+- [ ] Push exactly 100 cm forward: X ≈ 100 (else fix `TICKS_PER_MM` in `pedro/Constants.java`)
+- [ ] Spin on the spot a few turns: X / Y stay near 0 (else the pod offsets are off)
+- [ ] **[[Pinpoint Calibration]]** (DS "Pinpoint Calibration"): step 1 directions (turn left = heading goes UP), step 2 push 100 cm → `PINPOINT_TICKS_PER_MM`, step 3 SQUARE + CIRCLE spins → put the AVERAGE offsets into Main, step 4 (optional) 10 turns = 3600
+- [ ] Main with the **Pinpoint heading** (since 12-07f): field-centric, heading hold and POINT turning feel the same as with the REV IMU; telemetry does NOT say "heading from REV IMU"
+- [ ] Turn the robot, press OPTIONS: the left stick's "forward" is the new direction; then SQUARE still drives back to the INIT spot correctly
+- [ ] SQUARE: drives back to the INIT spot and turns back to the INIT direction, stops there (short buzz); SQUARE / a stick stops it on the way
+- [ ] Main telemetry "loop": write down the loops per second with the camera DOWN and UP (for comparing later)
+- [ ] **[[Go Home Tuner]]**: CIRCLE / SQUARE a few times, tune DRIVE KS → KP → KD, then TURN (test heading 90); copy the good numbers into Main's `HOME_*`
+- [ ] Find the best shooting spot: note the RED SCORING distance / bearing / tag yaw there and give them to Claude

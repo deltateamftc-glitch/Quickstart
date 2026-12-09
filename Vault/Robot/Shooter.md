@@ -1,0 +1,28 @@
+---
+tags: [robot, hardware, shooter, untested]
+updated: 2026-12-08
+---
+# Shooter
+
+**One motor:** `m2` (REV UltraPlanetary with encoder, Control Hub port 2). One-shooter design since **2026-11-16** (there used to be two, `m2` and `m3`).
+
+## What it does
+- From **START** to the end of the match it holds a constant **2550 rpm** (`SHOOTER_RPM`, found with the bumpers on 2026-12-07). The bumper adjustment (`RPM_ADJUST`, + / − 50 rpm) is **commented out**, not deleted: remove the `//` on the lines marked RPM_ADJUST to use it again. Nothing moves during INIT (FTC rule).
+- **Our own speed controller since 2026-12-07k** (before: the hub's PIDF, P 150 / I 5 / D 0). It spins the whole match at the same speed. **Soft start:** the target grows 0 → 2550 rpm in 3.5 s (`SHOOTER_SPINUP_S`) with gentle gains (`SHOOTER_SOFT_KP` 0.0005 / `KI` 0.0005), no big current at the start. **Then aggressive for the rest of the match:** more than 100 rpm too slow (`SHOOTER_FULL_POWER_BELOW_RPM`) = full power, closer = `SHOOTER_HARD_KP` 0.003 + `KI` 0.002; feedforward `SHOOTER_KF` (1/6000 per rpm) × 12 V / battery voltage; I part limited to ±0.3; never brakes. **Not tuned yet.**
+- `F` (feedforward) is calculated from the motor's free speed (6000 rpm, 28 ticks/rev), so the controller only fixes the small difference.
+- Gear ratio 1:1 (`SHOOTER_GEAR_RATIO 1.0`). 2550 rpm = 1190 ticks/s.
+- Telemetry shows the real rpm and **AT SPEED** (within 3 %, `SHOOTER_READY_TOLERANCE`).
+
+## Safety nets
+- If the shooter reports almost no speed 1 s after START (`SHOOTER_ENCODER_CHECK_SECONDS`), the encoder is probably not plugged in. It then runs on plain power and telemetry warns **NO ENCODER**.
+- `SHOOTER_FULL_POWER = true` skips speed control and runs full power (1.0).
+
+## To check
+- `M2_DIRECTION` = **FORWARD since 2026-12-08**: the team moved the shooter to the other side, so it spins the other way (was REVERSE).
+- **Encoder (2026-12-08):** the encoder cable is in the **Expansion Hub encoder port 0** (it didn't reach m2's own port), so the SDK reports it as `mec0`'s encoder. Main reads the shooter speed with `mec0.getVelocity()` (`SHOOTER_ENCODER_MOTOR`, size only, `Math.abs`). mec0 (front-left wheel) runs RUN_WITHOUT_ENCODER, so it never uses that encoder. [[Secondary TeleOp]] still reads m2's own port: don't shoot with it until it is updated.
+- PID tuning with real balls.
+
+## History
+1000 rpm (11-11) → 3:1 cartridge, full power (11-11) → back to 1:1, 1500 rpm (11-11) → 3000 rpm (committed 11-12) → one motor (11-16) → 2500 rpm (team, early Dec.) → 2400 rpm (12-07) → 2000 rpm (team, 12-07) + bumper adjustment (12-07) → **2550 rpm** found with the bumpers, adjustment commented out (12-07).
+
+Related: [[Intake]], [[Tuning Constants]], [[Robot Test Checklist]]

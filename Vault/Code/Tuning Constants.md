@@ -1,0 +1,129 @@
+---
+tags: [code, tuning]
+updated: 2026-12-08
+---
+# Tuning Constants
+
+The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.java`** unless noted. After changing one: deploy ([[Deploy to the Robot]]) and update `CODE_VERSION`.
+
+## Intake ([[Intake]])
+| Constant | Value | What it does |
+|---|---|---|
+| `INTAKE_POWER` | 0.7 | Pickup power (only `m0`, the 1st stage) |
+| `M0_SHOOT_POWER` | 0.7 | `m0` (1st stage) power while shooting (team-set 2026-12-07) |
+| `M3_SHOOT_POWER` | 0.7 | `m3` (2nd stage) power while shooting (team-set 2026-12-07) |
+| `M1_SHOOT_POWER` | 0.5 | `m1` (3rd stage) power while shooting (team-set 2026-12-07) |
+| `M0_DIRECTION` / `M3_DIRECTION` / `M1_DIRECTION` | REVERSE | Flip if a wheel pushes the wrong way (`M3` is a guess) |
+
+## Shooter ([[Shooter]])
+| Constant | Value | What it does |
+|---|---|---|
+| `SHOOTER_RPM` | 2550 | Target wheel speed at START (found with the bumpers, 2026-12-07) |
+| `RPM_ADJUST_*` | commented out | The bumper rpm adjustment (+/− 50), commented out 2026-12-07 after 2550 was found. Remove the `//` on the lines marked RPM_ADJUST to use it again |
+| `SHOOTER_FULL_POWER` | false | true = plain full power, no speed control |
+| `SHOOTER_SPINUP_S` | 3.5 | Soft start: 0 → target rpm in this many seconds (since 2026-12-07k our own controller; the hub PIDF P 150 / I 5 / D 0 is gone) |
+| `SHOOTER_KF` | 1/6000 | Feedforward power per rpm at 12 V (corrected for the battery voltage) |
+| `SHOOTER_SOFT_KP` / `SOFT_KI` | 0.0005 / 0.0005 | Gentle gains during the soft start |
+| `SHOOTER_HARD_KP` / `HARD_KI` | 0.003 / 0.002 | Aggressive gains after the first time at speed (100 rpm under → +0.3 power) |
+| `SHOOTER_FULL_POWER_BELOW_RPM` | 100 | Aggressive: this much too slow = full power |
+| `SHOOTER_I_LIMIT` | 0.3 | The I part never adds / takes more power than this |
+| `M2_DIRECTION` | REVERSE | Check it |
+| `SHOOTER_GEAR_RATIO` | 1.0 | Wheel turns per motor turn |
+
+## Ball arm ([[Arm Servos sL sR]])
+| Constant | Value | What it does |
+|---|---|---|
+| `ARM_UP` / `ARM_DOWN` | 0.4 / 0.08 | The two CROSS positions, in sR numbers (UP = at START; DOWN team-set to 0.08 in early December) |
+| `ARM_DOWN_RUNS_INTAKE` / `ARM_DOWN_INTAKE_POWER` | true / 0.7 | Arm DOWN = the intake (`m0`) spins by itself at this power (2026-12-07) |
+| `ARM_SL_OFFSET` | 0.03 | sL gets sR + this, so both are in sync (from Servo Test) |
+| `ARM_SL_REVERSED` / `ARM_SR_REVERSED` | true / false | They face each other, so sL turns the other way |
+
+## Camera pitch ([[Camera Servos s2L s2R]])
+| Constant | Value | What it does |
+|---|---|---|
+| `CAMERA_DOWN` / `CAMERA_UP` | 0.0 / 0.30 | The two CIRCLE positions, in s2R numbers (DOWN = at START). UP: 0.4 too far up → 0.24 not far enough → 0.30 (2026-12-07) |
+| `CAMERA_S2L_OFFSET` | 0.03 | s2L gets s2R + this (in sync at s2R 0.10 = s2L 0.13) |
+| `CAMERA_S2L_REVERSED` / `CAMERA_S2R_REVERSED` | true / false | They face each other, so s2L turns the other way |
+
+## AprilTag aim ([[AprilTag Aim]])
+| Constant | Value | What it does |
+|---|---|---|
+| `TAG_AIM_GROUP_ON` | all true | Which tag groups count: RED SCORING (30-33), RED AUDIENCE (34-37), BLUE AUDIENCE (38-41), BLUE SCORING (42-45) |
+| `TAG_DECIMATION` | 1 | 1 = longest range (small 320x240 picture), 2-3 = faster, shorter range |
+| `TAG_LENS_FX` / `_FY` / `_CX` / `_CY` | 290 / 290 / 160 / 120 | Estimated webcam lens numbers for the distance / angle readout. Change them = read the target numbers again |
+| `AIM_KP`, `AIM_TOLERANCE_PX`, `AIM_MIN_POWER`, `MAX_AIM_TURN_POWER` | shared | The turning, same numbers as the ball grab (see below) |
+
+## Driving ([[Heading Hold]], [[Point Turning]])
+| Constant | Value | What it does |
+|---|---|---|
+| `HOLD_KP` / `HOLD_KD` | 0.02 / 0.001 | Heading hold strength / drift damping |
+| `HOLD_DEADBAND_DEG` | 1 | No angle correction below this |
+| `POINT_KP` / `KI` / `KD` | 0.005 / 0.02 / 0.002 | Point turn PID |
+| `POINT_STICK_MIN` | 0.5 | How far to push the stick in POINT mode |
+| `LOGO_DIRECTION` / `I2C_PORT_DIRECTION` | UP / FORWARD | How the REV [[IMU]] is mounted (Main only uses it if there is no Pinpoint) |
+
+## Ball grab ([[Ball Grab]], [[Ball Detection]]) (only in [[Secondary TeleOp]] since 2026-12-07)
+| Constant | Value | What it does |
+|---|---|---|
+| `BALL_MIN/MAX_Y` | 80 / 255 | Ball color: brightness |
+| `BALL_MIN/MAX_CR` | 105 / 145 | Ball color: red-ness |
+| `BALL_MIN/MAX_CB` | 0 / 95 | Ball color: blue-ness |
+| `BALL_MIN_AREA` / `BALL_MAX_AREA` | 30 / 30000 | Blob size limits (px) |
+| `BALL_MIN_CIRCULARITY` | 0.6 | How round a blob must be |
+| `SEARCH_TURN_POWER` / `SEARCH_DIRECTION` | 0.25 / +1 | Search spin speed / clockwise |
+| `LOCK_CONFIRM_SECONDS` | 0.2 | How long to see a ball before driving |
+| `HIT_APPROACH_POWER` | 0.35 | Driving speed toward the ball |
+| `HIT_PUSH_POWER` / `HIT_PUSH_SECONDS` | 0.6 / 0.45 | The final push |
+| `AIM_KP` | 0.001 | How hard it steers toward the ball |
+| `CALIBRATION_RADIUS_PX` | 48 | Ball radius at 30 cm (never measured) |
+| `WHITE_BALANCE_STRENGTH` / `MAX_GAIN` | 0.5 / 1.6 | Color fix |
+
+## Odometry: goBILDA Pinpoint (Main TeleOp, since 2026-12-07, see [[Odometry Pods]]; measure them with [[Pinpoint Calibration]])
+| Constant | Value | What it does |
+|---|---|---|
+| `PINPOINT_NAME` | "pinpoint" | DS config name (Expansion Hub, I2C bus 1). Since 2026-12-08 all `PINPOINT_*` in Main are copies of `pedro/Constants.java`: change them THERE |
+| `PINPOINT_X_POD_OFFSET_MM` | −56.95 | X (forward) pod is 56.95 mm RIGHT of the turning center (left = +) |
+| `PINPOINT_Y_POD_OFFSET_MM` | −80.8 | Y (sideways) pod is 80.8 mm BEHIND the turning center (forward = +) |
+| `PINPOINT_TICKS_PER_MM` | 19.89 | goBILDA 4-Bar pods (goBILDA's number, since 2026-12-08; was 51.33). Check with a 100 cm push |
+| `PINPOINT_X_DIRECTION` / `PINPOINT_Y_DIRECTION` | FORWARD / **REVERSED** | Flip if X / Y count the wrong way. Y read backwards with FORWARD, so REVERSED since 2026-12-07 |
+| `HEADING_FROM_PINPOINT` | true | The driving's heading from the Pinpoint's gyro (2026-12-07). false = the REV [[IMU]] like before |
+
+## Go home (SQUARE, temporary, Main TeleOp; tune with [[Go Home Tuner]])
+| Constant | Value | What it does |
+|---|---|---|
+| `HOME_DRIVE_KP` | 0.03 | Drive power per cm still to go (higher = faster, too high = overshoot) |
+| `HOME_DRIVE_KD` | 0.003 | Power taken off per cm/s of speed (brakes, less overshoot) |
+| `HOME_DRIVE_KS` | 0.10 | Extra push while not there yet (least power that moves the robot) |
+| `HOME_DRIVE_MAX` | 0.6 | Top drive power |
+| `HOME_TURN_KP` / `KD` / `KS` / `MAX` | 0.012 / 0.0008 / 0.08 / 0.5 | The same for turning back to the INIT heading (per degree, per deg/s) |
+| `HOME_DONE_CM` / `HOME_DONE_DEG` | 1.5 / 1.5 | Arrived when this close, this straight and (almost) standing still |
+| `CAMERA_LIVE_VIEW` | false | Camera preview on the Control Hub's HDMI (costs processor time; the DS camera stream is separate) |
+
+## Auto shooting, start positions, field position (Main TeleOp, 2026-12-07j, see [[Auto Shooting]])
+| Constant | Value | What it does |
+|---|---|---|
+| `FAST_SPEED` / `PRECISE_SPEED` / `START_IN_FAST` | 1.0 / 0.5 / true | Stick power in SPEED 2 (RB) / precise (LB); the match starts in SPEED 2 |
+| `INTAKE_ON_AT_START` / `CAMERA_UP_AT_START` | true / true | Pickup spins and the camera is UP from START |
+| `ARM_DOWN_RUNS_INTAKE` | false | Arm DOWN no longer starts the intake (it spins anyway) |
+| `SHOOT_SECONDS` | 5.0 | How long one shooting sequence feeds (RT and DPAD UP) |
+| `START_NAMES` / `START_X_CM` / `START_Y_CM` / `START_HEADING_DEG` | 4 positions | Start positions (LB / RB at INIT); assume an 18 in robot, **measure ours** |
+| `START_DEFAULT_INDEX` | 2 | PIROS 1 shown first |
+| `RED_DRIVER_FORWARD_DEG` / `BLUE_DRIVER_FORWARD_DEG` | 0 / 180 | "Away from the driver" on the field per alliance |
+| `SPOT_X_CM` / `SPOT_Y_CM` / `SPOT_AIM_DEG` | 4 spots | Shooting spots (one per HIVE cell), first guesses from the team's drawing: **measure** |
+| `SHOOTER_DIRECTION_DEG` | 0 | Which side the balls leave (0 = front / intake side, 180 = back): **check** |
+| `SHOOT_ARRIVE_CM` / `SHOOT_ARRIVE_DEG` | 2.0 / 1.5 | At the spot when this close / straight and still |
+| `PUSHED_CM` / `PUSHED_DEG` | 5.0 / 3.0 | Pushed this far while feeding = pause and drive back |
+| `SHOOT_DRIVE_TIMEOUT_S` / `SHOOT_RECOVER_TIMEOUT_S` / `SHOOTER_SPEED_WAIT_S` | 5 / 4 / 1 | Give-up times; max wait for AT SPEED |
+| *(AprilTag position fix constants: `TAG_FIELD_X/Y_CM`, `START_SIGMA_CM`, `ODO_VARIANCE_PER_CM`, `VISION_*`)* | removed | Removed from Main on 2026-12-08 with the camera position fix; see `teamcode/FieldLocalizer.java` (kept, unused) |
+| `CAMERA_PITCH_UP_DEG` / `CAMERA_FORWARD_CM` / `CAMERA_LEFT_CM` / `CAMERA_YAW_DEG` | 30 / 0 / 0 / 0 | Camera tilt at UP and place on the robot: **measure** |
+| `RUNAWAY_CM` | 30 | Auto shooting / go home stop if the robot gets this much farther from the target than it has been (2026-12-08; the power ramp `PowerRamp` was removed that day) |
+| `pedro/Constants`: `X_POD_OFFSET_MM` / `Y_POD_OFFSET_MM` / `TICKS_PER_MM` / directions | −56.95 / −80.8 / 19.89 / X FORWARD, Y REVERSED | ALL Pinpoint settings since 2026-12-08 (Main's `PINPOINT_*` are copies) |
+| `PinpointReset.STILL_COUNTS` | 20 (about 1 mm) | Pods moved more than this during the gyro calibration = redo it |
+| `PedroOdometry.DRIFT_WARN_DEG_PER_S` / `FIELD_VIEW_ROTATED_180` | 0.3 / false | Heading creep warning; turns only the Panels picture |
+
+## Old odometry (in `experimental/OdometryTest.java`, see [[Odometry Test]]; pods no longer on the hubs since 2026-12-07)
+| Constant | Value | What it does |
+|---|---|---|
+| `FORWARD_TICKS_PER_CM` / `SIDEWAYS_TICKS_PER_CM` | ≈513 | Measure with a 100 cm push |
+| `FORWARD_POD_REVERSED` / `SIDEWAYS_POD_REVERSED` | false | Flip if X / Y count the wrong way |
+| `FORWARD_POD_LEFT_CM` / `SIDEWAYS_POD_FORWARD_CM` | 8.5 / −16 | Where the pods sit |

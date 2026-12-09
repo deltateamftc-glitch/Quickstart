@@ -1,0 +1,42 @@
+---
+tags: [robot, hardware, intake, untested]
+updated: 2026-12-07
+---
+# Intake
+
+Since **2026-11-23** a ball passes **three** spinning wheel stages on its way to the [[Shooter]]. All three are REV UltraPlanetary motors.
+
+```mermaid
+flowchart LR
+    F[Floor] --> S1["1st stage<br/>m0<br/>Exp. Hub p3"]
+    S1 --> S2["2nd stage<br/>m3<br/>Exp. Hub p1<br/>(new)"]
+    S2 --> S3["3rd stage<br/>m1<br/>Control Hub p0"]
+    S3 --> SH["Shooter<br/>m2"]
+```
+
+| Stage | Name | Direction constant | Pickup (DPAD DOWN) | Shooting (DPAD UP) |
+|---|---|---|---|---|
+| 1st | `m0` | `M0_DIRECTION` = REVERSE | 0.7 (`INTAKE_POWER`) | 0.7 (`M0_SHOOT_POWER`) |
+| 2nd | `m3` | `M3_DIRECTION` = REVERSE (**a guess, check it**) | still | 0.7 (`M3_SHOOT_POWER`) |
+| 3rd | `m1` | `M1_DIRECTION` = REVERSE | still | 0.5 (`M1_SHOOT_POWER`) |
+
+- **Pickup**: **only stage 1** (`m0`) pulls balls in (since 2026-11-30). Stages 2 and 3 stay still, so balls don't go further yet.
+- **Shooting**: all three feed the balls into the shooter, steadily, until DPAD UP again. Each stage has its own power (table above).
+- **Arm DOWN = pickup** (since 2026-12-07): while the [[Arm Servos sL sR|ball arm]] is DOWN, `m0` spins at 0.7 by itself (`ARM_DOWN_INTAKE_POWER`). Shooting always wins. (The [[Ball Grab]], which also ran the pickup, is only in [[Secondary TeleOp]] now.)
+- If a wheel pushes the wrong way, flip its `..._DIRECTION` constant (FORWARD ↔ REVERSE). Nothing else changes.
+
+> [!note] Encoder ports
+> Until 2026-12-07 `m3` and `m1` shared their encoder ports with the [[Odometry Pods]]. Since then the pods plug into the goBILDA Pinpoint, so those ports are free; the code still runs `m3` / `m1` on plain power (`RUN_WITHOUT_ENCODER`).
+
+## History
+- 2026-11-11: two stages (`m0` main intake, `m1` "second wheel"). Shooting had "hiccups" (m0 back and forth).
+- 2026-11-23: hiccups removed, steady 0.7. Later the same day: new middle stage `m3`, old `m1` became the 3rd stage.
+- 2026-11-30: pickup = only stage 1 (`m0`); `m3` now spins only while shooting.
+- 2026-11-30 (later): `m3` runs at full power (`M3_SHOOT_POWER` 1.0) while shooting; `m0` and `m1` stay at 0.7.
+- Between 2026-12-02 and 12-07: the team lowered all three shooting powers to 0.3 in Android Studio.
+- 2026-12-07: pickup = stages 1 + 2 (`m0` + `m3`, both 0.7). Shooting: `m0` 0.5, `m3` 0.7, `m1` 0.3.
+- 2026-12-07 (later): m3 during pickup was not good → back to pickup = only `m0`. Shooting: `m0` 0.5, `m3` 0.5, `m1` 0.3.
+- 2026-12-07 (later): the team set the shooting powers in Android Studio to `m0` 0.7, `m3` 0.7, `m1` 0.5.
+- 2026-12-07 (later): arm DOWN runs the pickup (`m0` 0.7).
+
+Related: [[Gamepad - Main TeleOp]], [[Main TeleOp]], [[Robot Test Checklist]]

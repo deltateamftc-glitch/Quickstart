@@ -1,0 +1,47 @@
+---
+tags: [home]
+updated: 2026-12-09
+---
+# deltateamftc Robot Vault
+
+Rookie FTC team, **2026–27 season**. Everything about our robot and its code, in one place.
+New here? Read [[Use This Vault]] first.
+
+## The robot
+- [[Robot Configuration]]: every port and name (**start here when something doesn't move**)
+- [[Drivetrain]] · [[Intake]] · [[Shooter]] · [[Arm Servos sL sR]] · [[Camera Servos s2L s2R]] (old: [[Servo s0]])
+- Sensors: [[IMU]] · [[Odometry Pods]] · [[Webcam]]
+
+## Driving it
+- [[Gamepad - Main TeleOp]]: the match controls
+- [[Gamepad - Other OpModes]]
+
+## OpModes (programs on the Driver Station)
+- [[Main TeleOp]]: **the competition OpMode**
+- [[Secondary TeleOp]]: full copy of Main from 2026-12-07 (with the ball grab, full telemetry)
+- [[Test TeleOp]]: the test bench, new ideas go here first
+- [[Ball Detect TeleOp]] · [[Odometry Test]] · [[Pinpoint Calibration]] · [[Go Home Tuner]] · [[Small Test OpModes]]
+
+## Features
+- Driving: [[Field-Centric Drive]] · [[Heading Hold]] · [[Point Turning]]
+- Shooting: [[Auto Shooting]] (RIGHT TRIGGER, start positions, runaway stop)
+- Live field view on the PC (Panels, http://192.168.43.1:8001) and Pedro's localizer: [[Pedro Pathing]]
+- Camera: [[Ball Grab]] · [[Ball Detection]] · [[AprilTag Aim]]
+
+## Code
+- [[Code Structure]]: where things are and the rules
+- [[Tuning Constants]]: the numbers you'll want to change
+- Helpers: [[PIDController]] · [[WhiteBalanceProcessor]] · [[ColorSampler]]
+- [[Pedro Pathing]]: autonomous, not set up yet
+
+## How to…
+- [[Deploy to the Robot]]
+- [[Branches and GitHub]]
+- [[Robot Disconnects]] (troubleshooting)
+- [[Set Up a New Computer]] · [[Sync the Other Computer]]
+- [[Upgrade SDK and Pedro]]
+
+## Status
+- [[Robot Test Checklist]]: what still needs a robot test
+- [[Timeline]]: what we did when
+- [[Lessons Learned]]: what didn't work (don't repeat it)

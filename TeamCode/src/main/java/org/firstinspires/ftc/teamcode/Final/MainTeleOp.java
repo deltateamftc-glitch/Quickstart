@@ -1,8 +1,11 @@
 package org.firstinspires.ftc.teamcode.Final;
 
-import android.graphics.Color;
 import android.util.Size;
 
+import com.bylazar.gamepad.PanelsGamepad;
+import com.bylazar.telemetry.JoinedTelemetry;
+import com.bylazar.telemetry.PanelsTelemetry;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.hardware.rev.Rev9AxisImuOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
@@ -10,44 +13,68 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.teamcode.GoToPose;
 import org.firstinspires.ftc.teamcode.PIDController;
-import org.firstinspires.ftc.teamcode.ColorSampler;
-import org.firstinspires.ftc.teamcode.WhiteBalanceProcessor;
+import org.firstinspires.ftc.teamcode.PedroOdometry;
+import org.firstinspires.ftc.teamcode.PinpointReset;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.vision.VisionPortal;
-import org.firstinspires.ftc.vision.opencv.Circle;
-import org.firstinspires.ftc.vision.opencv.ColorBlobLocatorProcessor;
-import org.firstinspires.ftc.vision.opencv.ColorRange;
-import org.firstinspires.ftc.vision.opencv.ColorSpace;
-import org.opencv.core.Point;
-import org.opencv.core.Scalar;
+import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagGameDatabase;
+import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
+import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
 import java.util.ArrayList;
 import java.util.List;
 
-// Competition TeleOp. It only has what the robot needs in a match:
+// Competition TeleOp. Slimmed down on 2026-12-07: it only has what we need right now.
 //   1) Driving: left stick = drive / strafe, right stick = turn. Always field-centric (headless) with heading hold.
+//      The heading comes from the Pinpoint's gyro since 2026-12-07f (REV IMU if the Pinpoint is missing).
 //      TRIANGLE switches the right stick between NORMAL turning (left / right = turn) and POINT turning
 //      (the robot turns to face the way the right stick points, seen from the driver).
-//   2) Ball grab: HOME (PS) = search for yellow balls, lock onto the biggest group, drive at it and push through it,
-//      then search again, over and over. HOME again stops it. A software white balance
-//      (color fix for tinted light) is always on, so yellow light doesn't fool the color detection.
-//   3) Intake / shooting sequence on the D-pad (m0 = main intake, m1 = second intake wheel).
-//   4) Shooter (one motor, m2) holds a constant speed from START until the end of the match.
-//   5) Servo s0: CROSS switches it between two positions.
+//      RIGHT BUMPER = SPEED 2 (full power), LEFT BUMPER = precise (sticks give at most half power). (2026-12-07)
+//   2) Intake (three stages: m0 = 1st, m3 = 2nd, m1 = 3rd). The 1st stage (m0) spins all the time from START
+//      (DPAD DOWN switches it off / on again).
+//      AUTOMATIC SHOOTING (2026-12-07): RIGHT TRIGGER = the robot drives to the nearest shooting spot of our alliance,
+//      turns to the shooting angle and feeds the balls for SHOOT_SECONDS (5 s), then goes back to collecting by
+//      itself. While it stands there, the AprilTags give a position fix that is SAVED for the next shot. Pushed away (> 5 cm or > 3 deg) = feeding pauses, it drives back,
+//      then finishes. LEFT TRIGGER cancels it any time. DPAD UP = the same 5 s feeding right where the robot is
+//      (backup if the odometry is broken).
+//   3) Shooter (one motor, m2) holds a constant speed from START until the end of the match: a soft start (3.5 s),
+//      then very aggressive (full power when more than 100 rpm too slow). The other motors get their power at once
+//      (the +0.1 per loop power ramp was removed on 2026-12-08: it made driving laggy).
+//   4) Ball arm (two servos, sL + sR, on the same arm): CROSS switches it between UP and DOWN.
+//   5) Camera pitch (two servos, s2L + s2R): CIRCLE tilts the webcam between DOWN and UP. Starts UP (AprilTags).
+//   6) AprilTags: with the camera UP the telemetry shows each tag group's distance / bearing / yaw, and
+//      HOME turns the robot to face the tags (it only turns, never drives toward them). HOME again stops it.
+//   7) Odometry (goBILDA Pinpoint, read by PEDRO PATHING's localizer since 2026-12-08, see teamcode/PedroOdometry)
+//      + START POSITION: during INIT the bumpers choose where the robot starts (START_NAMES); Pedro then counts the
+//      field position from there, and the driving knows which way "away from the driver" is. TRIANGLE during INIT =
+//      recalibrate the gyro (robot still). SQUARE (temporary) = drive back to the start position by itself.
+//      LIVE FIELD VIEW: Panels, http://192.168.43.1:8001 on the computer (robot's Wi-Fi): the robot drawn from above.
+//      The AprilTag POSITION FIX was removed on 2026-12-08 (only odometry now, until it is proven right).
+// REMOVED on 2026-12-07 (still in experimental/SecondaryTeleOp.java, the full copy from before): the ball grab
+// (HOME with the camera DOWN: search, drive at the balls, push), ball color detection, white balance, color probe,
+// startup check at INIT. The telemetry lines we don't need right now are commented out ("// TELEMETRY_OFF").
 // New or untested ideas go to experimental/TestTeleOp first.
 @TeleOp(name = "Main TeleOp", group = "Final")
 public class MainTeleOp extends LinearOpMode {
 
     // Shown at the top of the Driver Station telemetry, so you can see which version is really on the robot.
     // Change it whenever you change this file (date + a few words about what is new).
-    static final String CODE_VERSION = "UPDATED VERSION 2026-11-16: point turning (TRIANGLE), servo s0 (CROSS), one shooter m2";
+    // (The line itself is commented out in the telemetry for now, "TELEMETRY_OFF".)
+    static final String CODE_VERSION = "UPDATED VERSION 2026-12-08e: shooter reversed (other side), shooter encoder read on mec0 port";
 
     // ---------------------------------------------------------------- driving
     static final Rev9AxisImuOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =
@@ -84,97 +111,157 @@ public class MainTeleOp extends LinearOpMode {
     static final double POINT_TOLERANCE_DEG = 1;        // closer than this...
     static final double POINT_SETTLED_DEG_PER_SEC = 10; // ...and turning slower than this = arrived (heading hold takes over)
 
-    // ---------------------------------------------------------------- servo s0
-    // goBILDA Torque servo on Expansion Hub servo port 0, config name "s0" (type "Servo" in the DS config).
-    // CROSS switches it between these two positions (0 = one end of its travel, 1 = the other end).
-    // It goes to SERVO_POSITION_1 when you press START (servos must not move during INIT).
-    static final String SERVO_NAME = "s0";
-    static final double SERVO_POSITION_1 = 0.0;
-    static final double SERVO_POSITION_2 = 1.0;
+    // Speed modes (2026-12-07): RIGHT BUMPER = SPEED 2, the sticks give up to full power (1.0).
+    // LEFT BUMPER = precise, the sticks give at most PRECISE_SPEED (0 .. 0.5), for careful moves.
+    // Only the driver's sticks are scaled; the automatic drives (shooting, go home) have their own limits.
+    static final double FAST_SPEED = 1.0;
+    static final double PRECISE_SPEED = 0.5;
+    static final boolean START_IN_FAST = true;   // the match starts in SPEED 2
+
+    // ---------------------------------------------------------------- ball arm (servos sL + sR)
+    // The front arm (balls, pollen from the flower). Two servos hold the SAME arm, facing each other
+    // (DS config type "Servo"): "sL" = Expansion Hub servo port 0 (left), "sR" = Control Hub servo port 0 (right).
+    // They face each other, so sL is reversed in software. They are not mounted at exactly the same angle,
+    // so sL needs ARM_SL_OFFSET more than sR to be in sync (found with experimental/ServoTest: first sR 0 = sL 0.09,
+    // then on 2026-11-30 sR 0.07 = sL 0.10). Never give them different angles: they would fight through the arm and get hot.
+    // CROSS switches the arm between UP (the rest position) and DOWN. It goes UP when you press START.
+    static final String ARM_SL_NAME = "sL";
+    static final String ARM_SR_NAME = "sR";
+    static final boolean ARM_SL_REVERSED = true;
+    static final boolean ARM_SR_REVERSED = false;
+    static final double ARM_SL_OFFSET = 0.14;   // sL position = sR position + this (sR 0.07 + 0.03 = sL 0.10)
+    static final double ARM_UP = 0.59;          // rest position (sR's number; sL gets + ARM_SL_OFFSET)
+    static final double ARM_DOWN = 0.14;     // leaned down (sR's number; sL gets + ARM_SL_OFFSET)
+    // true = while the arm is DOWN, the intake (m0, 1st stage) spins by itself at this power, even if DPAD DOWN
+    // switched it off. Since 2026-12-07j false: the intake spins all the time from START anyway (the team's wish),
+    // so the arm doesn't need to start it. Shooting always wins.
+    static final boolean ARM_DOWN_RUNS_INTAKE = false;
+    static final double ARM_DOWN_INTAKE_POWER = 0.7;
+
+    // ---------------------------------------------------------------- camera pitch (servos s2L + s2R)
+    // Two servos tilt the webcam up and down. Like the ball arm they hold the same mount and face each other:
+    // s2L is reversed, and s2L needs CAMERA_S2L_OFFSET more than s2R to be in sync
+    // (found with experimental/CameraServoTest on 2026-12-01: s2R 0.10 = s2L 0.13).
+    // CIRCLE switches the camera between DOWN and UP. Since 2026-12-07j it goes UP when you press START (CAMERA_UP_AT_START),
+    // so the AprilTags are seen from the start (the automatic shooting needs them).
+    static final String CAMERA_S2L_NAME = "s2L";
+    static final String CAMERA_S2R_NAME = "s2R";
+    static final boolean CAMERA_S2L_REVERSED = true;
+    static final boolean CAMERA_S2R_REVERSED = false;
+    static final double CAMERA_S2L_OFFSET = 0.03;   // s2L position = s2R position + this
+    static final double CAMERA_DOWN = 0.0;          // rest position (s2R's number; s2L gets + CAMERA_S2L_OFFSET)
+    // tilted up (s2R's number; s2L gets + CAMERA_S2L_OFFSET). History: 0.4 tilted too far up, 0.24 not far enough;
+    // since 2026-12-07 (later) 0.30, between the two and a bit closer to 0.24.
+    static final double CAMERA_UP = 0.30;
+    static final boolean CAMERA_UP_AT_START = true;
 
     // ---------------------------------------------------------------- intake and shooting sequence
-    // DPAD DOWN = main intake (m0) spins forward until DPAD DOWN is pressed again (second wheel m1 stays still).
-    // DPAD UP   = shooting sequence: m1 spins the whole time, and m0 keeps doing "hiccups" (backwards
-    //             HICCUP_BACK_SECONDS, then forward HICCUP_FORWARD_SECONDS, over and over) so every ball reaches the shooter.
-    //             The sequence is over when DPAD UP is pressed again (that stops m0 and m1).
-    static final double INTAKE_POWER = 0.7;              // m0, forward (+) = picking balls up
-    static final double M1_POWER = 0.7;                  // m1 during shooting
+    // Three intake stages since 2026-11-23, in the order a ball travels:
+    //   1st = m0 (Expansion Hub motor port 3), the main intake
+    //   2nd = m3 (Expansion Hub motor port 1), the NEW stage that was added in between
+    //   3rd = m1 (Control Hub motor port 0), the old "second intake wheel", now last before the shooter
+    // Pickup: only the 1st stage (m0) spins (2nd m3 and 3rd m1 stay still; since 2026-11-30). Since 2026-12-07j it is
+    //             ON from START (INTAKE_ON_AT_START); DPAD DOWN switches it off, and on again.
+    // Shooting (feeding): all three (m0, m3, m1) spin inward at a steady power (m0 at M0_SHOOT_POWER, m3 at
+    //             M3_SHOOT_POWER, m1 at M1_SHOOT_POWER), feeding the balls to the shooter, for SHOOT_SECONDS, then it
+    //             goes back to pickup by itself. RIGHT TRIGGER = automatic (drive to the spot first, see "automatic
+    //             shooting" below), DPAD UP = right here (DPAD UP again or LEFT TRIGGER = stop early).
+    // m3 and m1 run on plain power (no encoder). Their encoder ports were the odometry pods' until 2026-12-07.
+    static final double INTAKE_POWER = 0.7;              // m0 only during pickup, forward (+) = pulling balls in
+    static final double M0_SHOOT_POWER = 0.7;            // m0 (1st stage) during shooting (steady, inward; since 2026-12-07)
+    static final double M3_SHOOT_POWER = 0.7;            // m3 (2nd stage) during shooting (since 2026-12-07)
+    static final double M1_SHOOT_POWER = 0.5;            // m1 (3rd stage) during shooting
+    static final boolean INTAKE_ON_AT_START = true;      // the pickup (m0) spins from START (2026-12-07j)
+    static final double SHOOT_SECONDS = 5.0;             // how long one shooting sequence feeds the balls
     // If a wheel spins the wrong way, flip its direction here (FORWARD <-> REVERSE). Nothing else needs to change.
     static final DcMotorSimple.Direction M0_DIRECTION = DcMotorSimple.Direction.REVERSE;
+    static final DcMotorSimple.Direction M3_DIRECTION = DcMotorSimple.Direction.REVERSE;   // new, a guess: check it
     static final DcMotorSimple.Direction M1_DIRECTION = DcMotorSimple.Direction.REVERSE;
-    static final double HICCUP_START_FORWARD_SECONDS = 0.25;   // m0 pushes inward this long BEFORE the first hiccup (so no ball slips out at the start)
-    static final double HICCUP_BACK_SECONDS = 0.1;
-    static final double HICCUP_FORWARD_SECONDS = 0.5;
-    static final double HICCUP_START_POWER = 0.7;        // power of the first inward push
-    static final double HICCUP_BACK_POWER = 0.7;         // power of the short backwards part of each hiccup
-    static final double HICCUP_FORWARD_POWER = 0.7;      // power of the long inward part of each hiccup
 
     // ---------------------------------------------------------------- shooter (one motor: m2)
     // One-shooter design since 2026-11-16 (there used to be two motors, m2 and m3).
-    // REV UltraPlanetary motor with encoder. The hub's own velocity controller (PIDF) holds the speed.
-    // true = the shooter wheels just run at full power (1.0) from START, no speed control.
-    // false = they hold SHOOTER_RPM with the PID below.
+    // REV UltraPlanetary motor with encoder. It spins the WHOLE match at the same speed (no sudden speed-ups that would
+    // pull the battery down; the shooter is well balanced, so that is fine).
+    // Since 2026-12-07k OUR OWN speed controller does it (not the hub's PIDF any more), in two phases:
+    //   1) SOFT START: after START the target speed grows slowly from 0 to SHOOTER_RPM in SHOOTER_SPINUP_S (3.5 s),
+    //      with gentle gains (SHOOTER_SOFT_KP / KI): no big current at the start. The robot needs 2-3 s to reach the
+    //      shooting spot anyway.
+    //   2) AGGRESSIVE (from the first time it reaches the speed, for the rest of the match): every ball takes energy out
+    //      of the flywheel, so it must get it back as fast as it can. More than SHOOTER_FULL_POWER_BELOW_RPM under the
+    //      target = FULL POWER (1.0); closer = big P + I (SHOOTER_HARD_KP / KI). It never brakes (power >= 0).
+    //   Power = feedforward (SHOOTER_KF x target rpm, corrected for the battery voltage) + P x error + I x summed error.
+    //   The I part is what really holds the speed (without it the wheel would sit a bit under the target).
+    // true = the shooter wheels just run at full power (1.0) from START (still with the soft start), no speed control.
+    // false = they hold SHOOTER_RPM as above.
     static final boolean SHOOTER_FULL_POWER = false;
-    static final double SHOOTER_RPM = 3000;              // wheel speed, constantly from START (only if SHOOTER_FULL_POWER is false)
+    static final double SHOOTER_RPM = 2550;         // wheel speed, constantly from START (found with the bumpers, 2026-12-07)
+    // RPM_ADJUST: COMMENTED OUT (2026-12-07), the right speed (2550) was found. To use it again, remove the "//" in
+    // front of every line marked "RPM_ADJUST" (Ctrl+Shift+F "RPM_ADJUST"): RIGHT BUMPER = rpm + 50, LEFT BUMPER = rpm - 50.
+    // static final boolean RPM_ADJUST_ENABLED = true;   // RPM_ADJUST
+    // static final double RPM_ADJUST_STEP = 50;          // RPM_ADJUST
+    // static final double RPM_ADJUST_MIN = 500;          // RPM_ADJUST
+    // static final double RPM_ADJUST_MAX = 6000;         // RPM_ADJUST (the motor's free speed, it can't go faster)
     // Gear ratio = motor turns per shooter wheel turn. 1.0 = no gearbox cartridge (the team went back to 1:1).
     // REV UltraPlanetary cartridges: 3:1 = 2.89 (84/29), 4:1 = 3.61, 5:1 = 5.23.
     static final double SHOOTER_GEAR_RATIO = 1.0;
     static final double MOTOR_ENCODER_TICKS_PER_REV = 28;  // REV UltraPlanetary HD Hex motor encoder, at the motor shaft
     static final double MOTOR_MAX_RPM = 6000;              // free speed of that motor, used for the feedforward (F)
-    // Aggressive on purpose: every ball slows the wheels down and they must get back to speed fast.
-    // Starting values, tune them while watching the rpm on the Driver Station (P/I up = faster recovery, too high = shaking).
-    static final double SHOOTER_P = 100;
-    static final double SHOOTER_I = 5;
-    static final double SHOOTER_D = 0;
-    // If the shooter spins the wrong way, flip this (FORWARD <-> REVERSE). REVERSE was right for the old two-motor
-    // shooter; the new one is built differently, so check it on the first test.
-    static final DcMotorSimple.Direction M2_DIRECTION = DcMotorSimple.Direction.REVERSE;
+    // Our speed controller (2026-12-07k). Starting values: tune them while watching the rpm on the Driver Station.
+    // (Before: the hub's PIDF with P 150, I 5, D 0.)
+    static final double SHOOTER_SPINUP_S = 3.5;           // soft start: 0 -> SHOOTER_RPM in this many seconds
+    static final double SHOOTER_KF = 1.0 / MOTOR_MAX_RPM; // power per rpm of target, at 12 V (the I part adds the rest)
+    static final double SHOOTER_SOFT_KP = 0.0005;         // soft start: power per rpm under the target (100 rpm -> 0.05)
+    static final double SHOOTER_SOFT_KI = 0.0005;         // soft start: power per rpm x second
+    static final double SHOOTER_HARD_KP = 0.003;          // aggressive: 100 rpm under -> +0.3 power
+    static final double SHOOTER_HARD_KI = 0.002;          // aggressive: power per rpm x second
+    static final double SHOOTER_FULL_POWER_BELOW_RPM = 100; // aggressive: this much under the target = full power
+    static final double SHOOTER_I_LIMIT = 0.3;            // the I part never adds / takes more than this much power
+    static final double SHOOTER_VOLTAGE_READ_S = 0.5;     // battery voltage read this often (each read costs time)
+    // If the shooter spins the wrong way, flip this (FORWARD <-> REVERSE).
+    // 2026-12-08: FORWARD (was REVERSE): the team moved the shooter to the other side, so it must spin the other way.
+    static final DcMotorSimple.Direction M2_DIRECTION = DcMotorSimple.Direction.FORWARD;
+    // WHERE THE SHOOTER'S ENCODER IS READ (2026-12-08): the shooter motor (m2, Control Hub port 2) has its encoder
+    // cable plugged into the EXPANSION HUB's encoder port 0 (the cable didn't reach m2's own port). An encoder port
+    // belongs to the motor on the same port number, so the SDK reports it as the encoder of "mec0" (front-left wheel).
+    // So the shooter's speed is read with mec0.getVelocity(). That's fine because mec0 only ever gets plain power
+    // (RUN_WITHOUT_ENCODER, set below): the wheel never uses that encoder. Never put mec0 in RUN_USING_ENCODER /
+    // RUN_TO_POSITION, or its speed control would use the shooter's encoder.
+    // The sign of the reading depends on mec0's direction (REVERSE) and how the encoder is wired, so we use the size
+    // of the speed (Math.abs): the shooter only ever spins one way (its power is never negative).
+    static final String SHOOTER_ENCODER_MOTOR = "mec0";
     // Safety: if a shooter motor reports (almost) no speed this long after START, its encoder cable is probably
     // missing. Then it runs on plain power instead (the speed controller would otherwise go to full power).
-    static final double SHOOTER_ENCODER_CHECK_SECONDS = 1.0;
+    static final double SHOOTER_ENCODER_CHECK_SECONDS = 1.5;
     static final double SHOOTER_READY_TOLERANCE = 0.03;  // within 3% of the target counts as "at speed"
 
-    // ---------------------------------------------------------------- ball grab (camera)
+    // ---------------------------------------------------------------- camera
     static final String WEBCAM_NAME = "Webcam 1";
     static final int CAMERA_WIDTH = 320;
     static final int CAMERA_HEIGHT = 240;
-    // New season: the game pieces are lime-yellow (greenish yellow) balls. The SDK's ColorRange.YELLOW did NOT work:
-    // it wants orange-ish yellow (Cr 128 and up), so it caught our gray floor in the yellow light and missed the ball.
-    // Our own range, in YCrCb: Y = brightness, Cr = how red (128 = neutral), Cb = how blue (128 = neutral).
-    // The ball has very little blue (low Cb), the floor and walls are near neutral (Cb ~120), wood is too red (Cr ~150+).
-    // TUNE IT: put the ball in the white box in the middle of the camera stream, read "color in the white box" on the
-    // telemetry, and keep that ball's Y / Cr / Cb comfortably inside these limits.
-    static final double BALL_MIN_Y = 80;
-    static final double BALL_MAX_Y = 255;
-    static final double BALL_MIN_CR = 105;
-    static final double BALL_MAX_CR = 145;
-    static final double BALL_MIN_CB = 0;
-    static final double BALL_MAX_CB = 95;
-    static final ColorRange BALL_COLOR = new ColorRange(ColorSpace.YCrCb,
-            new Scalar(BALL_MIN_Y, BALL_MIN_CR, BALL_MIN_CB),
-            new Scalar(BALL_MAX_Y, BALL_MAX_CR, BALL_MAX_CB));
-    // Blob size limits in pixels (the whole 320x240 picture is 76800 pixels). A close ball looks big.
-    static final double BALL_MIN_AREA = 30;
-    static final double BALL_MAX_AREA = 30000;   // anything bigger (a wall, the floor, a lamp) is not a ball
-    // 1 = perfect circle. Lower this if a real ball is missed (shadows make it less round).
-    static final double BALL_MIN_CIRCULARITY = 0.6;
-    // White balance (always on). The full correction turned the picture blue in our yellow room, so the yellow balls
-    // were not yellow anymore. Now it only measures the light on grayish things (yellow balls are left out) and only
-    // applies part of the correction. Picture still too blue: lower the strength. Still too yellow: raise it.
-    static final double WHITE_BALANCE_STRENGTH = 0.5;   // 0 = no correction, 1 = full
-    static final double WHITE_BALANCE_MAX_GAIN = 1.6;   // the most one color may be boosted
-    // A ball must stay in view this long (robot standing still) before the robot locks onto it and drives.
-    // Stops one flickering blob from sending the robot off.
-    static final double LOCK_CONFIRM_SECONDS = 0.2;
-    // With several balls in view the robot drives toward the biggest group: balls whose centers are
-    // closer than this (pixels) count as one group. The group with the most ball area wins.
-    static final double CLUSTER_DISTANCE_PX = 100;
-    // After a hit (or after losing the ball) the robot searches again, until HOME is pressed.
-    static final boolean SEARCH_AGAIN_AFTER_HIT = true;
-    // The intake (m0) runs by itself while the ball grab is active (searching, driving, pushing).
-    static final boolean AUTO_INTAKE_DURING_GRAB = true;
 
-    // Aiming. Error = how many pixels the ball is right (+) or left (-) of the picture's center.
+    // ---------------------------------------------------------------- AprilTags (camera UP)
+    // The BioBuzz field has four groups of 4 AprilTags (numbers from the SDK's AprilTagGameDatabase, SDK 12.0.0):
+    //   30-33 = RED SCORING, 34-37 = RED AUDIENCE, 38-41 = BLUE AUDIENCE, 42-45 = BLUE SCORING.
+    // With the camera UP, HOME turns the robot until the best group in view is in the middle of the picture
+    // (best = the closest group). It only TURNS, it never drives toward the tags. The left stick
+    // still drives (field-centric) while it aims; using the right stick (turning) or HOME again stops it.
+    // No tag in view: the robot doesn't turn by itself (heading hold keeps it still) and waits for a tag.
+    static final String[] TAG_GROUP_NAMES = {"RED SCORING", "RED AUDIENCE", "BLUE AUDIENCE", "BLUE SCORING"};
+    // Which groups the robot may aim at (same order as the names above). E.g. only our scoring tags when we are
+    // red: {true, false, false, false}.
+    static final boolean[] TAG_AIM_GROUP_ON = {true, true, true, true};
+    // 1 = finds smaller / farther tags (our picture is only 320x240), 2 or 3 = faster but shorter range.
+    static final float TAG_DECIMATION = 1;
+    // The SDK reports each group of 4 tags as ONE "cluster" (the whole basket), with its distance and angles worked out
+    // from every tag of the group it sees. Those numbers are shown in the telemetry ("RED SCORING: ...").
+    // For that the SDK needs to know our webcam's lens. We don't have a measured calibration for 320x240, so these are
+    // estimates (a typical webcam). Distances may be off by some %, but they are always off the SAME way, so a number
+    // we read off the telemetry today can be used as a target later. If you change these, read the target numbers again.
+    static final double TAG_LENS_FX = 290;   // focal length in pixels (bigger = the SDK thinks things are farther away)
+    static final double TAG_LENS_FY = 290;
+    static final double TAG_LENS_CX = CAMERA_WIDTH / 2.0;    // middle of the picture
+    static final double TAG_LENS_CY = CAMERA_HEIGHT / 2.0;
+    // Aim turning. Error = how many pixels the group's middle is right (+) or left (-) of the picture's center.
     static final double AIM_KP = 0.001;
     static final double AIM_KI = 0;
     static final double AIM_KD = 0;
@@ -183,67 +270,186 @@ public class MainTeleOp extends LinearOpMode {
     static final double AIM_MIN_POWER = 0.08;    // smallest turn power that still moves the robot
     static final double MAX_AIM_TURN_POWER = 0.4;
 
-    // Distance estimate: a ball looks half as big when it is twice as far away.
-    // CALIBRATE: put a ball exactly CALIBRATION_DISTANCE_CM in front of the camera lens,
-    // read its radius in pixels, and write it into CALIBRATION_RADIUS_PX.
-    static final double CALIBRATION_DISTANCE_CM = 30;
-    static final double CALIBRATION_RADIUS_PX = 48;   // rough guess, never measured
+    // ---------------------------------------------------------------- odometry: goBILDA Pinpoint (2026-12-07)
+    // The Pinpoint odometry computer is on the Expansion Hub, I2C bus 1. DS config: Expansion Hub > I2C Bus 1 >
+    // "goBILDA® Pinpoint Odometry Computer", name "pinpoint". It lies flat. Both odometry pods plug into it
+    // (X pod = measures forward, into its X port; Y pod = measures sideways, into its Y port).
+    // Forward = the INTAKE side, left = the Control Hub side (as in the CAD top view).
+    // Since 2026-12-08 PEDRO PATHING's Pinpoint localizer does the odometry math (teamcode/PedroOdometry), and ALL the
+    // Pinpoint settings live in pedro/Constants.java (offsets, counts per mm, directions): CHANGE THEM THERE.
+    // These names only point there, so the other OpModes (Pinpoint Calibration, Go Home Tuner, Secondary) still work.
+    public static final String PINPOINT_NAME = Constants.PINPOINT_NAME;
+    public static final double PINPOINT_X_POD_OFFSET_MM = Constants.X_POD_OFFSET_MM;
+    public static final double PINPOINT_Y_POD_OFFSET_MM = Constants.Y_POD_OFFSET_MM;
+    public static final double PINPOINT_TICKS_PER_MM = Constants.TICKS_PER_MM;
+    public static final GoBildaPinpointDriver.EncoderDirection PINPOINT_X_DIRECTION = Constants.X_POD_DIRECTION;
+    public static final GoBildaPinpointDriver.EncoderDirection PINPOINT_Y_DIRECTION = Constants.Y_POD_DIRECTION;
+    // HEADING SOURCE (2026-12-07f): true = the driving (field-centric, heading hold, POINT turning) uses the
+    // Pinpoint's own gyro. false = the REV IMU ("imu"), like before. If the Pinpoint is missing from the DS config,
+    // the REV IMU is used anyway. The Pinpoint's gyro calibrates itself at INIT: the robot must stand still then.
+    static final boolean HEADING_FROM_PINPOINT = true;
 
-    // Drive at the ball and push through it, then stop.
-    static final double HIT_APPROACH_POWER = 0.35;     // forward power while steering toward the ball
-    static final double HIT_PUSH_START_CM = 20;        // closer than this: stop steering and push straight
-    static final double HIT_LOST_NEAR_CM = 40;         // ball vanished closer than this = it went under the camera, push
-    static final double HIT_LOST_GRACE_SECONDS = 0.3;  // keep driving if the ball flickers out of view this briefly
-    static final double HIT_PUSH_POWER = 0.6;
-    // How long the straight push lasts (longer = drives further). 1.0 s drove ~40 cm past the pickup, so it is
-    // much shorter now. Still too far: lower it. Ball not picked up any more: raise it a little (0.05 s steps).
-    static final double HIT_PUSH_SECONDS = 0.45;
-    // The push holds the heading it started with.
-    static final double PUSH_HEADING_KP = 0.02;
-    static final double PUSH_HEADING_KI = 0.02;
-    static final double PUSH_HEADING_KD = 0.002;
-    static final double PUSH_HEADING_I_ZONE_DEG = 5;
-    static final double MAX_PUSH_TURN_POWER = 0.6;
+    // ---------------------------------------------------------------- GO_HOME (TEMPORARY, 2026-12-07): SQUARE
+    // SQUARE = the robot drives back by itself to where it was at INIT ("home" = the start position, facing the start
+    // way), using the field position (odometry + AprilTag fixes since 2026-12-07j). SQUARE again or touching a stick stops it.
+    // Since 2026-12-07 (later) a PD controller with a minimum push (the shared GoToPose class). TUNE these with
+    // experimental/GoHomeTuner (DS "Go Home Tuner"): it starts with these numbers and shows the better ones.
+    // (The old one: P only, max 0.5, min 0.12, slowing down from 40 cm, done at 2 cm / 2 deg. It arrived slowly.)
+    public static final double HOME_DRIVE_KP = 0.03;    // drive power per cm still to go
+    public static final double HOME_DRIVE_KD = 0.003;   // drive power taken off per cm/s of speed (brakes, less overshoot)
+    public static final double HOME_DRIVE_KS = 0.10;    // extra push while not there yet (least power that moves the robot)
+    public static final double HOME_DRIVE_MAX = 0.6;    // top drive power
+    public static final double HOME_TURN_KP = 0.012;    // turn power per degree still to turn
+    public static final double HOME_TURN_KD = 0.0008;   // turn power taken off per deg/s of turning
+    public static final double HOME_TURN_KS = 0.08;     // extra turn push while not straight yet
+    public static final double HOME_TURN_MAX = 0.5;     // top turn power
+    public static final double HOME_DONE_CM = 1.5;      // arrived when closer than this...
+    public static final double HOME_DONE_DEG = 1.5;     // ...facing within this many degrees, and (almost) standing still
+    // Safety (2026-12-07): go home gives up after this long (it should never take this long).
+    static final double HOME_TIMEOUT_S = 8.0;
+    // Safety (2026-12-08): an automatic drive (go home, auto shooting) that gets this many cm FARTHER from its target
+    // than the closest it has been stops at once ("RUNAWAY"). That only happens when the odometry disagrees with how the
+    // robot really moves (a pod direction / heading the wrong way round): the robot would otherwise drive off forever.
+    static final double RUNAWAY_CM = 30;
 
-    // Lost-ball chase ("overshoot search"): the ball left the picture while it was still far away, e.g. it rolled out
-    // faster than we turned. Keep turning the way it left, so it comes back into view.
-    static final double LOST_SECONDS = 1.5;            // give up after this long without seeing the ball
-    static final double LOST_MAX_TURN_DEG = 120;       // ...or after turning this far
-    static final double LOST_TURN_POWER = 0.15;        // slow, so the picture isn't blurry
-    static final double LOST_EDGE_PX = 40;             // vanished closer than this to the center = don't turn, just wait
+    // ---------------------------------------------------------------- START POSITION + FIELD COORDINATES (2026-12-07j)
+    // Our field coordinates (see PedroOdometry), in cm, seen from the AUDIENCE like the tiles in the game manual:
+    //   (0, 0) = corner of tile A1 (bottom left, the red GARDEN), X = toward column F (right), Y = toward row 6 (away from
+    //   the audience). Heading 0 = facing +X (toward the blue wall), 90 = facing away from the audience, + = counterclockwise.
+    //   One tile = 60.96 cm, the field = 365.76 cm. Red = columns A-C, the red drivers stand along the LEFT wall (column A);
+    //   blue = columns D-F, the blue drivers stand along the RIGHT wall (column F). (BIOBUZZ manual TU12, 9.5 and G304.)
+    // During INIT, LEFT / RIGHT BUMPER go through the start positions below. PUT THE ROBOT THERE BEFORE YOU PRESS INIT:
+    // the odometry is set to 0 at INIT, and "0" means the chosen start position.
+    // Rules for a start position (G304): on our own side (red A-C, blue D-F), touching the field wall, not in the LOADING
+    // ZONE, not touching a FLOWER, fully still after INIT. x / y = the robot's turning center; the numbers assume an
+    // 18 in (45.7 cm) robot pushed against the wall (center 22.9 cm from the wall). MEASURE ours and correct them.
+    // heading = which way the robot's FRONT (the intake side) points.
+    // Order = the order the bumpers go through: KÉK 1, KÉK 2, PIROS 1, PIROS 2.
+    static final String[] START_NAMES = {
+            "KÉK 1: közönség felőli fal, F1 sarok (eleje a pálya felé)",
+            "KÉK 2: kék oldalfal, F3 (a töltőzóna és a virág között, eleje a pálya közepe felé)",
+            "PIROS 1: közönség felőli fal, B1 (a kert mellett, eleje a pálya felé)",
+            "PIROS 2: piros oldalfal, A4 (a virág és a töltőzóna között, eleje a pálya közepe felé)"};
+    static final boolean[] START_IS_RED = {false, false, true, true};
+    static final double[] START_X_CM = {335.3, 342.9, 91.4, 22.9};
+    static final double[] START_Y_CM = {22.9, 152.4, 22.9, 213.4};
+    static final double[] START_HEADING_DEG = {90, 180, 90, 0};
+    static final int START_DEFAULT_INDEX = 2;   // PIROS 1 is shown first at INIT
+    // "Away from the driver" on the field (the left stick's forward), per alliance: red drivers look toward +X (0 deg),
+    // blue drivers toward -X (180 deg). OPTIONS still sets it again by hand (point the robot away from you, press OPTIONS).
+    static final double RED_DRIVER_FORWARD_DEG = 0;
+    static final double BLUE_DRIVER_FORWARD_DEG = 180;
 
-    // Search (HOME with no ball in view): turn back and forth until a ball is seen.
-    static final double SEARCH_TURN_POWER = 0.25;      // slow, so the camera picture isn't blurry
-    static final int SEARCH_DIRECTION = 1;             // the robot spins in full circles: +1 = clockwise, -1 = counterclockwise
+    // ---------------------------------------------------------------- AUTOMATIC SHOOTING: RIGHT TRIGGER (2026-12-07j)
+    // RIGHT TRIGGER: (1) picks the shooting spot of our alliance that is NEAREST to the robot now (bring it close
+    // first), (2) drives there and turns to the shooting angle by itself (the go-home controller, HOME_* gains, on
+    // Pedro's odometry position), (3) checks the shooter's AT SPEED (it spins the whole match, so this only waits right
+    // after START or right after the previous shot; at most SHOOTER_SPEED_WAIT_S), (4) feeds the balls for
+    // SHOOT_SECONDS while holding the spot, (5) goes back to pickup.
+    // No camera correction of the position any more (removed 2026-12-08): the position is the odometry only.
+    // If the robot gets RUNAWAY_CM farther from the spot than it has been, it stops (odometry is wrong, see RUNAWAY_CM).
+    // Pushed during feeding (farther than PUSHED_CM or turned more than PUSHED_DEG): feeding pauses at once (m3 + m1
+    // stop, no new ball goes out), it drives back, and then feeds the rest of the time. LEFT TRIGGER = cancel, any time.
+    // The sticks do nothing while it runs (only LEFT TRIGGER stops it).
+    // Two spots per alliance, one for each CELL of our HIVE (the HIVE tips, so sometimes the audience-side cell is open,
+    // sometimes the far one). Taken from the team's drawing (2026-12-07: red shoots from the A/B-1/2 tile corner,
+    // diagonally into the cell at C3); the others are its mirror images. MEASURE THE REAL ONES (see the How-To note).
+    // aim = the direction the balls must fly (field heading, deg).
+    static final String[] SPOT_NAMES = {"red, audience cell (C3)", "red, far cell (C4)",
+            "blue, audience cell (D3)", "blue, far cell (D4)"};
+    static final boolean[] SPOT_IS_RED = {true, true, false, false};
+    static final double[] SPOT_X_CM = {65, 65, 300.8, 300.8};
+    static final double[] SPOT_Y_CM = {68, 297.8, 68, 297.8};
+    static final double[] SPOT_AIM_DEG = {45, -45, 135, -135};
+    // Which way the balls leave the robot, measured from the robot's FRONT (intake side): 0 = over the front,
+    // 180 = over the back. The robot turns to (aim - this). CHECK IT on the robot.
+    // (2026-12-08: the CAD odometry top view v10 says "HÁTUL (shooter)" = the shooter is at the BACK. If the balls
+    //  really leave over the back, this must be 180, or the robot faces the wrong way at the spot.)
+    static final double SHOOTER_DIRECTION_DEG = 0;
+    static final double SHOOT_ARRIVE_CM = 2.0;        // at the spot = closer than this...
+    static final double SHOOT_ARRIVE_DEG = 1.5;       // ...within this angle, and standing still
+    static final double PUSHED_CM = 5.0;              // during feeding: pushed farther than this = pause and drive back
+    static final double PUSHED_DEG = 3.0;             // ...or turned more than this
+    static final double SHOOT_DRIVE_TIMEOUT_S = 5.0;  // can't get to the spot in this time = give up (long buzz)
+    static final double SHOOT_RECOVER_TIMEOUT_S = 4.0;// can't get back after a push in this time = give up
+    static final double SHOOTER_SPEED_WAIT_S = 1.0;   // waits at most this long for the shooter's "AT SPEED"
+
+    // Camera preview on the Control Hub's own screen output (HDMI). Nobody looks at it in a match and drawing it costs
+    // processor time, so it is off (2026-12-07). The Driver Station camera stream is a separate thing.
+    static final boolean CAMERA_LIVE_VIEW = false;
+
+    // ---------------------------------------------------------------- PC GAMEPAD (2026-12-08)
+    // true = a gamepad plugged into the LAPTOP also drives the robot, through Panels in the browser
+    // (http://192.168.43.1:8001 on the robot's Wi-Fi; the Panels tab must stay IN FRONT, browsers don't read gamepads
+    // in a hidden tab). Both gamepads work at the same time: whatever is pressed on the laptop gamepad counts,
+    // otherwise the Driver Station gamepad. Every button does the same as on the DS gamepad.
+    // SAFETY (checked in Panels' GamepadManager 1.0.6): a laptop gamepad value only counts for 60 ms after the
+    // browser last sent it, so if the tab closes or the Wi-Fi drops, its sticks and buttons fall back to 0 / released.
+    // Rumble (buzz) only reaches the DS gamepad. The DS STOP button still stops everything.
+    // PRACTICE ONLY: in a match the robot must be driven from the Driver Station: set this to FALSE before a competition.
+    static final boolean PC_GAMEPAD = true;
+
+    // The gamepad the code reads (filled once per loop by readGamepad()). gamepad1 itself is only used for rumble.
+    // It is the same object every loop, so the "...WasPressed()" button checks keep working.
+    private final Gamepad pad = new Gamepad();
+
+    private void readGamepad() {
+        if (PC_GAMEPAD) {
+            pad.copy(PanelsGamepad.INSTANCE.getFirstManager().asCombinedFTCGamepad(gamepad1));
+        } else {
+            pad.copy(gamepad1);
+        }
+    }
+
+    // Makes the go-home controller with the numbers above (GoHomeTuner starts from the same ones).
+    public static GoToPose makeHomeController() {
+        GoToPose c = new GoToPose();
+        c.driveKp = HOME_DRIVE_KP;
+        c.driveKd = HOME_DRIVE_KD;
+        c.driveKs = HOME_DRIVE_KS;
+        c.driveMax = HOME_DRIVE_MAX;
+        c.turnKp = HOME_TURN_KP;
+        c.turnKd = HOME_TURN_KD;
+        c.turnKs = HOME_TURN_KS;
+        c.turnMax = HOME_TURN_MAX;
+        c.doneCm = HOME_DONE_CM;
+        c.doneDeg = HOME_DONE_DEG;
+        return c;
+    }
 
     enum IntakeState {
         OFF,
-        COLLECTING,   // m0 forward
-        SHOOTING      // m1 spinning, m0 doing its hiccups
+        COLLECTING,   // m0 (1st stage only) pulling in
+        SHOOTING      // m0 + m3 + m1 (all three stages) feeding the shooter, right where the robot is (DPAD UP)
     }
 
-    enum HitState {
-        IDLE,       // not doing anything, the driver drives
-        SEARCH,     // turning back and forth looking for a ball
-        APPROACH,   // steering toward the ball
-        LOST,       // the ball left the picture while far away: turning to find it again
-        PUSH        // close: driving straight through the ball
+    // The automatic shooting (RIGHT TRIGGER), step by step.
+    enum ShotState {
+        IDLE,          // not running
+        DRIVING,       // driving / turning to the shooting spot
+        SPINUP,        // waiting for the shooter to be at speed (at most SHOOTER_SPEED_WAIT_S)
+        FEEDING,       // feeding the balls (SHOOT_SECONDS in total), holding the spot
+        RECOVERING     // pushed away while feeding: feeding paused, driving back
     }
 
     // These live outside runOpMode so aimTurn() can use them.
     PIDController aimPid = new PIDController(AIM_KP, AIM_KI, AIM_KD, AIM_I_ZONE_PX);
     int loopCount = 0;
     int lastAimLoop = -10;
-    // What the camera saw this loop, for the telemetry (set by findTarget).
-    int rawBlobCount = 0;
-    double rawBiggestArea = 0;
-    double rawBiggestCircularity = 0;
+    // Distance / angles of every AprilTag group the camera sees this loop (set by findTagTarget).
+    List<String> tagReadouts = new ArrayList<>();
 
     @Override
     public void runOpMode() {
+        // Every telemetry line goes to the Driver Station AND to Panels in the browser (2026-12-08).
+        telemetry = new JoinedTelemetry(PanelsTelemetry.INSTANCE.getFtcTelemetry(), telemetry);
+
         // Read all hub values (encoders, velocities) in one go per loop: faster loops.
-        for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) {
-            hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
+        // MANUAL (since 2026-12-07): one bulk read per hub per loop, no matter how often a value is read; the cache
+        // is cleared at the top of every loop (AUTO could read a hub twice in one loop).
+        List<LynxModule> hubs = hardwareMap.getAll(LynxModule.class);
+        for (LynxModule hub : hubs) {
+            hub.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
         }
 
         // ---- drive motors
@@ -259,32 +465,56 @@ public class MainTeleOp extends LinearOpMode {
         frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         rearLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         rearRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        // mec0's encoder port carries the SHOOTER's encoder (2026-12-08, see SHOOTER_ENCODER_MOTOR): plain power only.
+        frontLeft.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         // ---- intake motors
-        DcMotor intake = hardwareMap.get(DcMotor.class, "m0");    // main intake
-        DcMotor intake2 = hardwareMap.get(DcMotor.class, "m1");   // second intake wheel
+        DcMotor intake = hardwareMap.get(DcMotor.class, "m0");    // 1st stage, main intake
+        DcMotor intake2 = hardwareMap.get(DcMotor.class, "m3");   // 2nd stage (new, Expansion Hub port 1)
+        DcMotor intake3 = hardwareMap.get(DcMotor.class, "m1");   // 3rd stage (the old second wheel)
         intake.setDirection(M0_DIRECTION);
-        intake2.setDirection(M1_DIRECTION);
+        intake2.setDirection(M3_DIRECTION);
+        intake3.setDirection(M1_DIRECTION);
+        intake2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        intake3.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         // ---- shooter motors
         // A list, so a second shooter motor could be added back later with one more entry.
         DcMotorEx[] shooters = {hardwareMap.get(DcMotorEx.class, "m2")};
         String[] shooterNames = {"m2"};
         shooters[0].setDirection(M2_DIRECTION);
+        // The shooter's speed is read from the encoder port of SHOOTER_ENCODER_MOTOR (mec0), see above.
+        DcMotorEx[] shooterEncoders = {hardwareMap.get(DcMotorEx.class, SHOOTER_ENCODER_MOTOR)};
         double shooterTicksPerRev = MOTOR_ENCODER_TICKS_PER_REV * SHOOTER_GEAR_RATIO;   // per wheel turn
-        double shooterTargetTps = SHOOTER_RPM / 60.0 * shooterTicksPerRev;              // ticks per second
-        // F = how much "push" a given speed needs by itself, so the controller only has to fix the small difference.
-        double shooterF = 32767.0 / (MOTOR_MAX_RPM / 60.0 * MOTOR_ENCODER_TICKS_PER_REV);
+        double shooterTargetRpm = SHOOTER_RPM;   // the bumpers could change it while driving (RPM_ADJUST, commented out)
+        double shooterTargetTps = shooterTargetRpm / 60.0 * shooterTicksPerRev;         // ticks per second
         boolean[] shooterNoEncoder = new boolean[shooters.length];   // all false at the start
+        // Our own speed controller (2026-12-07k): the motor runs on plain power, the encoder is only read.
         for (DcMotorEx shooter : shooters) {
             shooter.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-            shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-            shooter.setVelocityPIDFCoefficients(SHOOTER_P, SHOOTER_I, SHOOTER_D, shooterF);
+            shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
             shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         }
+        double[] shooterI = new double[shooters.length];        // the I part (power) of each shooter motor
+        boolean shooterAggressive = false;   // false = soft start, true = aggressive (from the first time at speed)
+        // Battery voltage, for the feedforward (a weaker battery needs more power for the same speed).
+        VoltageSensor battery = hardwareMap.voltageSensor.iterator().hasNext()
+                ? hardwareMap.voltageSensor.iterator().next() : null;
+        double batteryVolts = 12.0;
+        ElapsedTime voltageTimer = new ElapsedTime();
+        long lastShooterNanos = System.nanoTime();
 
-        // ---- servo (it gets no position until START, so it stays still during INIT)
-        Servo servo = hardwareMap.get(Servo.class, SERVO_NAME);
+        // ---- ball arm servos (they get no position until START)
+        Servo armL = hardwareMap.get(Servo.class, ARM_SL_NAME);
+        Servo armR = hardwareMap.get(Servo.class, ARM_SR_NAME);
+        armL.setDirection(ARM_SL_REVERSED ? Servo.Direction.REVERSE : Servo.Direction.FORWARD);
+        armR.setDirection(ARM_SR_REVERSED ? Servo.Direction.REVERSE : Servo.Direction.FORWARD);
+
+        // ---- camera pitch servos (they get no position until START)
+        Servo cameraL = hardwareMap.get(Servo.class, CAMERA_S2L_NAME);
+        Servo cameraR = hardwareMap.get(Servo.class, CAMERA_S2R_NAME);
+        cameraL.setDirection(CAMERA_S2L_REVERSED ? Servo.Direction.REVERSE : Servo.Direction.FORWARD);
+        cameraR.setDirection(CAMERA_S2R_REVERSED ? Servo.Direction.REVERSE : Servo.Direction.FORWARD);
 
         // ---- IMU
         IMU imu = hardwareMap.get(IMU.class, "imu");
@@ -292,36 +522,52 @@ public class MainTeleOp extends LinearOpMode {
                 new Rev9AxisImuOrientationOnRobot(LOGO_DIRECTION, I2C_PORT_DIRECTION)));
         imu.resetYaw();
 
-        // ---- camera
-        ColorBlobLocatorProcessor ballLocator = new ColorBlobLocatorProcessor.Builder()
-                .setTargetColorRange(BALL_COLOR)
-                .setContourMode(ColorBlobLocatorProcessor.ContourMode.EXTERNAL_ONLY)
-                .setDrawContours(true)                 // outline matching color areas on the camera stream
-                .setBoxFitColor(0)                     // no rectangles
-                .setCircleFitColor(Color.rgb(255, 0, 0))   // red circle around each ball
-                .setBlurSize(5)
-                .setDilateSize(15)
-                .setErodeSize(15)
-                .setMorphOperationType(ColorBlobLocatorProcessor.MorphOperationType.CLOSING)
+        // ---- odometry: goBILDA Pinpoint, read by PEDRO PATHING's localizer (2026-12-08, teamcode/PedroOdometry).
+        // If "pinpoint" is missing from the DS config, Main still runs (no position then, telemetry says so).
+        PedroOdometry odo = new PedroOdometry(this);
+        int startIndex = START_DEFAULT_INDEX;   // the bumpers choose it during INIT
+        if (odo.found()) {
+            // FULL RESET: position 0, gyro recalibrated (only accepted if the robot stood still, see PinpointReset),
+            // then Pedro is told "you are at the start position". THE ROBOT MUST STAND STILL NOW.
+            telemetry.addLine("Resetting the odometry and calibrating the gyro, DON'T TOUCH THE ROBOT...");
+            telemetry.update();
+            odo.reset(this);
+            odo.setFieldPoseCm(this, START_X_CM[startIndex], START_Y_CM[startIndex], START_HEADING_DEG[startIndex]);
+        }
+        // Which gyro the driving uses (see HEADING_FROM_PINPOINT). Chosen once here, so the heading never jumps
+        // from one gyro to the other in the middle of a match.
+        boolean headingFromPinpoint = HEADING_FROM_PINPOINT && odo.found();
+        // "Away from the driver" as a field heading (set from the alliance at START). OPTIONS sets it again by hand: with
+        // the Pinpoint we don't reset its heading (that would turn the odometry's X / Y too and break the field position);
+        // we remember the field heading at OPTIONS and subtract it instead.
+        double headingZeroDeg = 0;
+
+        // ---- camera: AprilTag finder (camera UP): the aim and the distance / angle readout. The BioBuzz library
+        // groups the tags into 4 clusters (one per basket / wall), and the SDK reports each cluster with its distance
+        // and angles.
+        AprilTagProcessor tagFinder = new AprilTagProcessor.Builder()
+                .setTagLibrary(AprilTagGameDatabase.getBioBuzzTagLibrary())
+                .setOutputUnits(DistanceUnit.CM, AngleUnit.DEGREES)
+                .setLensIntrinsics(TAG_LENS_FX, TAG_LENS_FY, TAG_LENS_CX, TAG_LENS_CY)   // estimates, see TAG_LENS_FX
+                .setDrawTagOutline(true)   // outline + number on each tag in the camera stream
+                .setDrawTagID(true)
+                .setDrawAxes(false)
+                .setSuppressCalibrationWarnings(true)
                 .build();
-        // Measures the color in the white box in the middle of the stream (for tuning BALL_COLOR).
-        ColorSampler colorProbe = new ColorSampler();
-        WhiteBalanceProcessor colorFix = new WhiteBalanceProcessor();
-        colorFix.setEnabled(true);   // always on
-        colorFix.setIgnoreColorfulPixels(true);
-        colorFix.setStrength(WHITE_BALANCE_STRENGTH);
-        colorFix.setMaxGain(WHITE_BALANCE_MAX_GAIN);
+        tagFinder.setDecimation(TAG_DECIMATION);
         VisionPortal visionPortal = new VisionPortal.Builder()
-                // The color fix must come first: processors run in this order on the same picture.
-                .addProcessors(colorFix, colorProbe, ballLocator)
+                .addProcessor(tagFinder)
                 .setCameraResolution(new Size(CAMERA_WIDTH, CAMERA_HEIGHT))
                 // Our webcam only offers 320x240 in MJPEG, not in the default YUY2 format.
                 .setStreamFormat(VisionPortal.StreamFormat.MJPEG)
                 .setCamera(hardwareMap.get(WebcamName.class, WEBCAM_NAME))
+                .enableLiveView(CAMERA_LIVE_VIEW)
                 .build();
+        // The tag finder only runs while the camera is UP (CIRCLE switches it). Off during INIT (the camera servos get
+        // no position until START); at START it goes on together with the camera (CAMERA_UP_AT_START).
+        visionPortal.setProcessorEnabled(tagFinder, false);
 
         // ---- state
-        PIDController pushPid = new PIDController(PUSH_HEADING_KP, PUSH_HEADING_KI, PUSH_HEADING_KD, PUSH_HEADING_I_ZONE_DEG);
         boolean holding = false;     // heading hold is active
         double holdHeadingDeg = 0;   // the heading heading hold keeps
 
@@ -330,69 +576,160 @@ public class MainTeleOp extends LinearOpMode {
         double pointTargetDeg = 0;                     // the direction the right stick chose
         PIDController pointPid = new PIDController(POINT_KP, POINT_KI, POINT_KD, POINT_I_ZONE_DEG);
 
-        boolean servoAtPosition2 = false;   // CROSS switches it
+        boolean armDown = false;   // CROSS switches the ball arm between UP and DOWN
+        boolean cameraUp = false;  // CIRCLE switches the camera between DOWN and UP
+        boolean tagAim = false;    // AprilTag aim is on (camera UP + HOME)
+        String tagNote = "";
+        boolean goingHome = false; // GO_HOME (temporary): SQUARE drives back to the INIT spot
+        String homeNote = "";
+        GoToPose homeController = makeHomeController();
+
+        boolean fastSpeed = START_IN_FAST;   // RIGHT BUMPER = SPEED 2 (full), LEFT BUMPER = precise (half)
+
+        // Automatic shooting (RIGHT TRIGGER).
+        ShotState shot = ShotState.IDLE;
+        String shotNote = "";
+        int shotSpot = 0;                      // index into SPOT_* (the nearest spot of our alliance)
+        double shotTargetHeading = 0;          // field heading the robot turns to at the spot
+        GoToPose shotController = makeHomeController();   // same tuned gains as go home
+        shotController.doneCm = SHOOT_ARRIVE_CM;
+        shotController.doneDeg = SHOOT_ARRIVE_DEG;
+        ElapsedTime shotStepTimer = new ElapsedTime();     // time in the current step
+        double feedSeconds = 0;                // feeding time done so far (pauses while pushed away don't count)
+        double shotClosestCm = Double.MAX_VALUE;   // RUNAWAY check: the closest the robot got to the spot in this drive
+        double homeClosestCm = Double.MAX_VALUE;   // RUNAWAY check for go home
+        ElapsedTime manualShootTimer = new ElapsedTime();  // DPAD UP: the 5 s feeding right here
+        long lastFeedNanos = System.nanoTime();
+
+        // Loop speed counter ("loop" line in the telemetry): loops per second, and the slowest loop in that second.
+        ElapsedTime loopRateTimer = new ElapsedTime();
+        long lastLoopNanos = System.nanoTime();
+        int loopsCounted = 0;
+        double slowestLoopMs = 0;
+        double shownLoopsPerSecond = 0;
+        double shownSlowestLoopMs = 0;
+        ElapsedTime homeTimer = new ElapsedTime();
 
         IntakeState intakeState = IntakeState.OFF;
-        ElapsedTime hiccupTimer = new ElapsedTime();   // time since the shooting sequence began
 
-        HitState hitState = HitState.IDLE;
-        String hitNote = "";
-        ElapsedTime ballLostTimer = new ElapsedTime();   // time since the ball was last seen
-        double lastBallDistanceCm = 0;
-        double lastBallErrorPx = 0;      // where the ball was in the picture when last seen
-        double lastSeenHeadingDeg = 0;   // robot heading when the ball was last seen
-        ElapsedTime pushTimer = new ElapsedTime();
-        double pushHeadingDeg = 0;
-        ElapsedTime seenTimer = new ElapsedTime();   // how long the ball has been in view without a gap
-        int hitsDone = 0;
-
-        // INIT loop instead of a plain waitForStart(), so the camera numbers update live while you look at the stream.
+        // INIT loop instead of a plain waitForStart(), so the odometry updates live while you push the robot by hand.
         // Nothing moves here.
         while (opModeInInit()) {
-            telemetry.addLine(CODE_VERSION);
-            telemetry.addData("IMU initialized", imuOk);
-            telemetry.addLine("Left stick = drive / strafe, right stick = turn (field-centric + heading hold)");
-            telemetry.addLine("TRIANGLE = turning mode: NORMAL (right stick left / right) or POINT (robot faces where the right stick points)."
-                    + " Starts in " + (POINT_TURN_AT_START ? "POINT" : "NORMAL"));
-            telemetry.addLine("OPTIONS = reset heading (point the robot away from you first)");
-            telemetry.addLine("CROSS = servo " + SERVO_NAME + " to the other position (it goes to " + SERVO_POSITION_1 + " at START)");
-            telemetry.addLine("HOME (PS) = search for yellow balls, hit them one after another / HOME again = stop. Moving a stick cancels it");
-            telemetry.addLine("DPAD DOWN = intake on / off.  DPAD UP = shooting sequence start / end");
-            telemetry.addLine("Shooter m2 starts at "
-                    + (SHOOTER_FULL_POWER ? "FULL POWER" : (int) SHOOTER_RPM + " rpm") + " when you press START");
-            telemetry.addLine("Camera stream: DS menu (3 dots) > Camera Stream, during INIT (tap the picture to refresh)");
-            telemetry.addLine();
-            Target initTarget = findTarget(ballLocator);
-            telemetry.addData("camera sees", String.format("%d yellow blob(s), biggest %.0f px, roundness %.2f -> %s",
-                    rawBlobCount, rawBiggestArea, rawBiggestCircularity,
-                    initTarget == null ? "no ball" : initTarget.count + " ball(s) in the best group"));
-            addColorProbeTelemetry(colorProbe);
+            readGamepad();   // DS gamepad (+ laptop gamepad through Panels, PC_GAMEPAD)
+            // TELEMETRY_OFF (2026-12-07): help text and status lines, commented out so the screen stays short.
+            // telemetry.addLine(CODE_VERSION);                                                                       // TELEMETRY_OFF
+            // telemetry.addData("IMU initialized", imuOk);                                                           // TELEMETRY_OFF
+            // telemetry.addLine("Left stick = drive / strafe, right stick = turn (field-centric + heading hold)");    // TELEMETRY_OFF
+            // telemetry.addLine("TRIANGLE = turning mode NORMAL / POINT. OPTIONS = reset heading");                    // TELEMETRY_OFF
+            // telemetry.addLine("CROSS = ball arm UP / DOWN (DOWN = intake spins). CIRCLE = camera DOWN / UP");         // TELEMETRY_OFF
+            // telemetry.addLine("HOME (camera UP) = AprilTag aim. DPAD DOWN = intake, DPAD UP = shooting sequence");   // TELEMETRY_OFF
+            // telemetry.addLine("SQUARE = drive back home (where the robot is now) by odometry");                      // TELEMETRY_OFF
+            // START POSITION (2026-12-07j): LEFT / RIGHT BUMPER = previous / next. Nothing moves.
+            // A new choice also tells Pedro "the robot is there now" (so the field view jumps there).
+            boolean startChanged = false;
+            if (pad.rightBumperWasPressed()) {
+                startIndex = (startIndex + 1) % START_NAMES.length;
+                startChanged = true;
+            }
+            if (pad.leftBumperWasPressed()) {
+                startIndex = (startIndex + START_NAMES.length - 1) % START_NAMES.length;
+                startChanged = true;
+            }
+            // TRIANGLE (2026-12-08) = recalibrate the gyro + reset to the start position. THE ROBOT MUST STAND STILL.
+            // Use it when the telemetry says the gyro creeps, or after pushing the robot around to test the odometry.
+            if (pad.triangleWasPressed() && odo.found()) {
+                telemetry.addLine("Recalibrating, DON'T TOUCH THE ROBOT...");
+                telemetry.update();
+                odo.reset(this);
+                startChanged = true;
+            }
+            if (startChanged && odo.found()) {
+                odo.setFieldPoseCm(this, START_X_CM[startIndex], START_Y_CM[startIndex], START_HEADING_DEG[startIndex]);
+            }
+            telemetry.addLine("START POSITION (LB / RB = change):");
+            telemetry.addLine(">> " + START_NAMES[startIndex] + " <<");
+            telemetry.addData("   field", String.format("X %.0f cm, Y %.0f cm, facing %.0f deg  (%s alliance)",
+                    START_X_CM[startIndex], START_Y_CM[startIndex], START_HEADING_DEG[startIndex],
+                    START_IS_RED[startIndex] ? "RED" : "BLUE"));
+            telemetry.addLine("   Put the robot THERE, keep it still, TRIANGLE = recalibrate + reset to it.");
+            // The odometry already works now: push the robot by hand to check the directions (watch the field view).
+            odo.update();
+            addOdometryTelemetry(odo);
+            odo.drawOnField(Double.NaN, 0, 0);
             telemetry.update();
             sleep(50);
         }
+        // The shooter starts here (soft start); the speed controller runs every loop below.
         ElapsedTime shooterTimer = new ElapsedTime();
-        for (DcMotorEx shooter : shooters) {
-            if (SHOOTER_FULL_POWER) {
-                shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);   // no speed control, just full power
-                shooter.setPower(1.0);
-            } else {
-                shooter.setVelocity(shooterTargetTps);   // the hub keeps this speed from now on
-            }
+        lastShooterNanos = System.nanoTime();
+        if (battery != null) {
+            batteryVolts = battery.getVoltage();
         }
-        servo.setPosition(SERVO_POSITION_1);
+        setArm(armL, armR, false);           // ball arm UP
+        cameraUp = CAMERA_UP_AT_START;       // camera UP (AprilTags) since 2026-12-07j
+        setCamera(cameraL, cameraR, cameraUp);
+        visionPortal.setProcessorEnabled(tagFinder, cameraUp);
+        if (INTAKE_ON_AT_START) {
+            intakeState = IntakeState.COLLECTING;   // the pickup spins from START
+        }
+        // Pedro already counts from the chosen start position (set at INIT), so nothing to do for the position here.
+        boolean isRed = START_IS_RED[startIndex];
+        double driverForwardDeg = isRed ? RED_DRIVER_FORWARD_DEG : BLUE_DRIVER_FORWARD_DEG;
+        // Driving heading 0 = away from the driver. Pinpoint (field heading): heading - headingZeroDeg. REV IMU (reset at
+        // INIT, so it reads 0 in the start direction): IMU yaw - headingZeroDeg.
+        headingZeroDeg = headingFromPinpoint ? driverForwardDeg : driverForwardDeg - START_HEADING_DEG[startIndex];
 
+        loopRateTimer.reset();
+        lastLoopNanos = System.nanoTime();
         while (opModeIsActive()) {
             loopCount++;
+            for (LynxModule hub : hubs) {
+                hub.clearBulkCache();   // fresh hub values for this loop (MANUAL bulk reads)
+            }
 
-            boolean homePressed = gamepad1.psWasPressed();   // HOME / PS button. Read each button once per loop
-            boolean downTapped = gamepad1.dpadDownWasPressed();
-            boolean upTapped = gamepad1.dpadUpWasPressed();
-            boolean trianglePressed = gamepad1.triangleWasPressed();
-            boolean crossPressed = gamepad1.crossWasPressed();
+            // Loop speed: how long the last loop took, and loops per second (shown once a second).
+            long nowNanos = System.nanoTime();
+            slowestLoopMs = Math.max(slowestLoopMs, (nowNanos - lastLoopNanos) / 1e6);
+            lastLoopNanos = nowNanos;
+            loopsCounted++;
+            if (loopRateTimer.seconds() >= 1.0) {
+                shownLoopsPerSecond = loopsCounted / loopRateTimer.seconds();
+                shownSlowestLoopMs = slowestLoopMs;
+                loopsCounted = 0;
+                slowestLoopMs = 0;
+                loopRateTimer.reset();
+            }
 
-            if (gamepad1.options) {
-                imu.resetYaw();
-                holding = false;        // the old held heading means nothing after a reset
+            readGamepad();   // DS gamepad (+ laptop gamepad through Panels, PC_GAMEPAD). Read the buttons after this.
+            boolean homePressed = pad.psWasPressed();   // HOME / PS button. Read each button once per loop
+            boolean downTapped = pad.dpadDownWasPressed();
+            boolean upTapped = pad.dpadUpWasPressed();
+            boolean trianglePressed = pad.triangleWasPressed();
+            boolean crossPressed = pad.crossWasPressed();
+            boolean circlePressed = pad.circleWasPressed();
+            // boolean leftBumperPressed = gamepad1.leftBumperWasPressed();    // RPM_ADJUST (temporary): shooter - 50 rpm
+            // boolean rightBumperPressed = gamepad1.rightBumperWasPressed();  // RPM_ADJUST (temporary): shooter + 50 rpm
+            boolean squarePressed = pad.squareWasPressed();   // GO_HOME (temporary): drive back to the INIT spot
+            boolean rightBumperPressed = pad.rightBumperWasPressed();   // SPEED 2 (full power)
+            boolean leftBumperPressed = pad.leftBumperWasPressed();     // precise (half power)
+            boolean shootPressed = pad.rightTriggerWasPressed();        // automatic shooting
+            boolean cancelPressed = pad.leftTriggerWasPressed();        // cancel the shooting
+
+            // ------------------------------------------------ odometry: where the robot is on the field (Pedro)
+            // odo.xCm / yCm / headingDeg = FIELD position (cm, deg, heading + = counterclockwise), counted by Pedro from
+            // the start position. Read first: the driving below uses its heading.
+            odo.update();
+            // Usable for the automatic drives: found, reset OK at INIT, not stuck on garbled reads.
+            boolean odometryOk = odo.ok();
+
+            if (pad.options) {
+                if (headingFromPinpoint) {
+                    headingZeroDeg = odo.headingDeg;   // "away from the driver" = the way the robot faces now
+                } else {
+                    imu.resetYaw();
+                    headingZeroDeg = 0;
+                }
+                holding = false;       // the old held heading means nothing after a reset
                 pointTurning = false;   // ...and neither does an old POINT direction
             }
 
@@ -403,23 +740,56 @@ public class MainTeleOp extends LinearOpMode {
                 gamepad1.rumble(pointTurnMode ? 300 : 1000);   // short buzz = POINT, long buzz = NORMAL
             }
 
-            // ------------------------------------------------ servo (CROSS)
+            // ------------------------------------------------ ball arm (CROSS)
             if (crossPressed) {
-                servoAtPosition2 = !servoAtPosition2;
-                servo.setPosition(servoAtPosition2 ? SERVO_POSITION_2 : SERVO_POSITION_1);
+                armDown = !armDown;
+                setArm(armL, armR, armDown);
             }
 
-            double heading = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
-            double headingDeg = Math.toDegrees(heading);
-            double turnRateDeg = imu.getRobotAngularVelocity(AngleUnit.DEGREES).zRotationRate;
+            // ------------------------------------------------ camera pitch (CIRCLE)
+            if (circlePressed) {
+                cameraUp = !cameraUp;
+                setCamera(cameraL, cameraR, cameraUp);
+                // Up = look for AprilTags. A tilted-down camera can't see them, so the aim stops.
+                visionPortal.setProcessorEnabled(tagFinder, cameraUp);
+                if (tagAim) {
+                    tagAim = false;
+                    tagNote = "stopped (camera moved)";
+                }
+            }
 
-            // ------------------------------------------------ intake / shooting sequence
-            if (upTapped) {
+            // The driving's heading: 0 = away from the driver (from the alliance at START, or set by OPTIONS),
+            // + = counterclockwise.
+            double headingDeg;
+            double turnRateDeg;   // how fast the robot turns, deg/s, + = counterclockwise
+            if (headingFromPinpoint) {
+                headingDeg = AngleUnit.normalizeDegrees(odo.headingDeg - headingZeroDeg);
+                turnRateDeg = odo.turnRateDegPerS;
+            } else {
+                headingDeg = AngleUnit.normalizeDegrees(imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.DEGREES) - headingZeroDeg);
+                turnRateDeg = imu.getRobotAngularVelocity(AngleUnit.DEGREES).zRotationRate;
+            }
+
+            // ------------------------------------------------ speed mode (bumpers)
+            if (rightBumperPressed && !fastSpeed) {
+                fastSpeed = true;
+                gamepad1.rumble(300);    // short buzz = SPEED 2
+            } else if (leftBumperPressed && fastSpeed) {
+                fastSpeed = false;
+                gamepad1.rumble(800);    // long buzz = precise
+            }
+            double stickScale = fastSpeed ? FAST_SPEED : PRECISE_SPEED;
+            double heading = Math.toRadians(headingDeg);
+
+            // ------------------------------------------------ intake / shooting right here (DPAD)
+            // DPAD UP = feed the balls right where the robot is, for SHOOT_SECONDS, then back to pickup by itself
+            // (DPAD UP again or LEFT TRIGGER = stop early). Not while the automatic shooting runs.
+            if (upTapped && shot == ShotState.IDLE) {
                 if (intakeState == IntakeState.SHOOTING) {
-                    intakeState = IntakeState.OFF;          // shooting sequence over
+                    intakeState = IntakeState.COLLECTING;   // stopped early
                 } else {
-                    intakeState = IntakeState.SHOOTING;     // (also works while collecting: switches over)
-                    hiccupTimer.reset();   // the first hiccup starts now
+                    intakeState = IntakeState.SHOOTING;
+                    manualShootTimer.reset();
                 }
             } else if (downTapped) {
                 if (intakeState == IntakeState.COLLECTING) {
@@ -427,190 +797,300 @@ public class MainTeleOp extends LinearOpMode {
                 } else if (intakeState == IntakeState.OFF) {
                     intakeState = IntakeState.COLLECTING;
                 }
-                // While shooting, DPAD DOWN does nothing: end the sequence with DPAD UP first.
+                // While shooting, DPAD DOWN does nothing.
             }
-
-            double m0Power = 0;
-            double m1Power = 0;
-            // The ball grab (HOME) runs the intake by itself the whole time it is active, unless we are shooting.
-            // When the grab ends, the intake goes back to what DPAD DOWN had set.
-            boolean grabIntake = AUTO_INTAKE_DURING_GRAB && hitState != HitState.IDLE;
-            if (intakeState == IntakeState.COLLECTING || (grabIntake && intakeState == IntakeState.OFF)) {
-                m0Power = INTAKE_POWER;
-            } else if (intakeState == IntakeState.SHOOTING) {
-                m1Power = M1_POWER;
-                // First a short push inward (so the first ball can't slip out), then hiccups over and over
-                // (back, then forward, back, then forward...) until the sequence is ended.
-                double elapsed = hiccupTimer.seconds();
-                if (elapsed < HICCUP_START_FORWARD_SECONDS) {
-                    m0Power = HICCUP_START_POWER;
-                } else {
-                    double t = (elapsed - HICCUP_START_FORWARD_SECONDS) % (HICCUP_BACK_SECONDS + HICCUP_FORWARD_SECONDS);
-                    m0Power = t < HICCUP_BACK_SECONDS ? -HICCUP_BACK_POWER : HICCUP_FORWARD_POWER;
-                }
+            if (intakeState == IntakeState.SHOOTING && (cancelPressed || manualShootTimer.seconds() >= SHOOT_SECONDS)) {
+                intakeState = IntakeState.COLLECTING;   // done (or LEFT TRIGGER): back to pickup
+                gamepad1.rumble(300);
             }
-            intake.setPower(m0Power);
-            intake2.setPower(m1Power);
 
             // ------------------------------------------------ shooter wheels
+            // RPM_ADJUST (temporary, commented out 2026-12-07): the bumpers change the target speed by RPM_ADJUST_STEP.
+            // (Out of date since 2026-12-07k: the bumpers are the speed modes now, and our own controller only needs
+            //  shooterTargetRpm changed, no setVelocity. Rewrite it before using it again.)
+            // if (RPM_ADJUST_ENABLED && !SHOOTER_FULL_POWER) {                                          // RPM_ADJUST
+            //     double newRpm = shooterTargetRpm;                                                       // RPM_ADJUST
+            //     if (rightBumperPressed) newRpm += RPM_ADJUST_STEP;                                      // RPM_ADJUST
+            //     if (leftBumperPressed) newRpm -= RPM_ADJUST_STEP;                                       // RPM_ADJUST
+            //     newRpm = Range.clip(newRpm, RPM_ADJUST_MIN, RPM_ADJUST_MAX);                            // RPM_ADJUST
+            //     if (newRpm != shooterTargetRpm) {                                                       // RPM_ADJUST
+            //         shooterTargetRpm = newRpm;                                                          // RPM_ADJUST
+            //         shooterTargetTps = shooterTargetRpm / 60.0 * shooterTicksPerRev;                    // RPM_ADJUST
+            //         for (int i = 0; i < shooters.length; i++) {                                         // RPM_ADJUST
+            //             if (shooterNoEncoder[i]) {   // no encoder: plain power for the new speed         // RPM_ADJUST
+            //                 double maxTps = MOTOR_MAX_RPM / 60.0 * MOTOR_ENCODER_TICKS_PER_REV;         // RPM_ADJUST
+            //                 shooters[i].setPower(Range.clip(shooterTargetTps / maxTps, 0, 1));          // RPM_ADJUST
+            //             } else {                                                                        // RPM_ADJUST
+            //                 shooters[i].setVelocity(shooterTargetTps);                                  // RPM_ADJUST
+            //             }                                                                               // RPM_ADJUST
+            //         }                                                                                   // RPM_ADJUST
+            //     } else if (rightBumperPressed || leftBumperPressed) {                                   // RPM_ADJUST
+            //         gamepad1.rumble(200);   // already at the lowest / highest allowed speed            // RPM_ADJUST
+            //     }                                                                                       // RPM_ADJUST
+            // }                                                                                           // RPM_ADJUST
+            // Our speed controller (2026-12-07k): soft start, then aggressive (see SHOOTER_SPINUP_S at the top).
+            long shooterNow = System.nanoTime();
+            double shooterDt = Math.min(0.1, (shooterNow - lastShooterNanos) / 1e9);
+            lastShooterNanos = shooterNow;
+            if (battery != null && voltageTimer.seconds() > SHOOTER_VOLTAGE_READ_S) {
+                batteryVolts = battery.getVoltage();
+                voltageTimer.reset();
+            }
+            double voltageFix = 12.0 / Math.max(batteryVolts, 8.0);   // weaker battery = a bit more power
+            // Soft start: the target grows from 0 to SHOOTER_RPM in SHOOTER_SPINUP_S, then stays there the whole match.
+            double spinupShare = Math.min(1.0, shooterTimer.seconds() / SHOOTER_SPINUP_S);
+            double shooterGoalRpm = shooterTargetRpm * spinupShare;
             double[] shooterRpm = new double[shooters.length];
             boolean shooterAtSpeed = true;
             for (int i = 0; i < shooters.length; i++) {
-                double tps = shooters[i].getVelocity();
+                double tps = Math.abs(shooterEncoders[i].getVelocity());   // via mec0's encoder port (2026-12-08)
                 shooterRpm[i] = tps / shooterTicksPerRev * 60.0;
                 if (!SHOOTER_FULL_POWER && !shooterNoEncoder[i] && shooterTimer.seconds() > SHOOTER_ENCODER_CHECK_SECONDS
-                        && Math.abs(tps) < 0.1 * shooterTargetTps) {
+                        && Math.abs(shooterRpm[i]) < 0.1 * shooterGoalRpm) {
                     // No speed reading: no encoder. Run on plain power instead of letting the controller floor it.
                     shooterNoEncoder[i] = true;
-                    shooters[i].setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-                    double maxTps = MOTOR_MAX_RPM / 60.0 * MOTOR_ENCODER_TICKS_PER_REV;
-                    shooters[i].setPower(Range.clip(shooterTargetTps / maxTps, 0, 1));
                 }
+                double power;
+                if (SHOOTER_FULL_POWER) {
+                    power = spinupShare;                                    // full power, reached slowly
+                } else if (shooterNoEncoder[i]) {
+                    power = SHOOTER_KF * shooterGoalRpm * SHOOTER_GEAR_RATIO * voltageFix;   // plain power, no control
+                } else {
+                    double errorRpm = shooterGoalRpm - shooterRpm[i];      // + = too slow
+                    double feedforward = SHOOTER_KF * shooterGoalRpm * SHOOTER_GEAR_RATIO * voltageFix;
+                    if (shooterAggressive && errorRpm > SHOOTER_FULL_POWER_BELOW_RPM) {
+                        power = 1.0;   // a ball took energy out: everything the motor has (I part waits meanwhile)
+                    } else {
+                        double kp = shooterAggressive ? SHOOTER_HARD_KP : SHOOTER_SOFT_KP;
+                        double ki = shooterAggressive ? SHOOTER_HARD_KI : SHOOTER_SOFT_KI;
+                        shooterI[i] = Range.clip(shooterI[i] + ki * errorRpm * shooterDt, -SHOOTER_I_LIMIT, SHOOTER_I_LIMIT);
+                        power = feedforward + kp * errorRpm + shooterI[i];
+                    }
+                }
+                shooters[i].setPower(Range.clip(power, 0.0, 1.0));   // never brakes (no negative power)
                 if (shooterNoEncoder[i]
-                        || Math.abs(shooterRpm[i] - SHOOTER_RPM) > SHOOTER_READY_TOLERANCE * SHOOTER_RPM) {
+                        || Math.abs(shooterRpm[i] - shooterTargetRpm) > SHOOTER_READY_TOLERANCE * shooterTargetRpm) {
                     shooterAtSpeed = false;
                 }
             }
-
-            // ------------------------------------------------ ball detection: the biggest (= closest) round blob
-            Target target = findTarget(ballLocator);
-            if (target == null) {
-                seenTimer.reset();   // the ball must be in view without a gap to count as "seen"
+            // From the first time it reaches the full speed: aggressive for the rest of the match
+            // (3 s after the soft start at the latest, in case it never gets quite there with the gentle gains).
+            if (!shooterAggressive && spinupShare >= 1.0
+                    && (shooterAtSpeed || shooterTimer.seconds() > SHOOTER_SPINUP_S + 3.0)) {
+                shooterAggressive = true;
             }
 
-            double rightX = gamepad1.right_stick_x;
-            double rightY = -gamepad1.right_stick_y;   // the gamepad says "up" is negative, so flip it: up = +
+            double rightX = pad.right_stick_x;
+            double rightY = -pad.right_stick_y;   // the gamepad says "up" is negative, so flip it: up = +
             // NORMAL mode: the driver turns with the right stick's left / right.
             boolean driverTurning = !pointTurnMode && Math.abs(rightX) > 0.1;
             // POINT mode: the right stick is pushed far enough to choose a direction.
             boolean driverPointing = pointTurnMode && Math.hypot(rightX, rightY) > POINT_STICK_MIN;
             boolean driverUsingSticks = driverTurning || driverPointing
-                    || Math.hypot(gamepad1.left_stick_x, gamepad1.left_stick_y) > 0.1;
+                    || Math.hypot(pad.left_stick_x, pad.left_stick_y) > 0.1;
 
-            // Aim at the middle of the chosen group; the distance is the one of the nearest ball in it.
-            double aimErrorPx = target == null ? 0 : target.aimX - CAMERA_WIDTH / 2.0;
-            double distanceCm = target == null ? 0 : target.closest.distanceCm();
-            boolean tooCloseToMeasure = target != null && target.closest.touchesTopOrBottom();
-            // 1 when the ball is centered, 0 at the picture's edge. Used to slow down until the robot faces the ball.
-            double centeredFactor = Math.max(0, 1 - Math.abs(aimErrorPx) / (CAMERA_WIDTH / 2.0));
-
-            double y = -gamepad1.left_stick_y;
-            double x = gamepad1.left_stick_x;
-            double turn = pointTurnMode ? 0 : rightX;   // POINT mode works out its turn power further down
+            // The driver's stick powers, scaled by the speed mode (SPEED 2 = up to 1.0, precise = up to 0.5).
+            double y = -pad.left_stick_y * stickScale;
+            double x = pad.left_stick_x * stickScale;
+            double turn = pointTurnMode ? 0 : rightX * stickScale;   // POINT mode works out its turn power further down
             double driveHeading = heading;   // field-centric while the driver is in control
-            boolean autoTurning = false;     // the ball grab decides the turn power this loop
+            boolean autoTurning = false;     // an automatic job (tag aim, go home) decides the turn power this loop
 
-            // ------------------------------------------------ ball grab (HOME)
-            if (driverUsingSticks && hitState != HitState.IDLE) {
-                hitState = HitState.IDLE;   // touching the sticks cancels the automatic driving
-                hitNote = "cancelled by driver";
-            }
-            if (homePressed) {
-                if (hitState != HitState.IDLE) {
-                    hitState = HitState.IDLE;
-                    hitNote = "stopped";
-                } else if (!driverUsingSticks) {
-                    hitState = HitState.SEARCH;   // goes straight to the ball if one is already in view
-                    hitNote = "";
+            // ------------------------------------------------ AprilTag aim (camera UP + HOME)
+            // Only turns the robot toward the tags; the left stick still drives (x, y stay the driver's).
+            if (homePressed && shot == ShotState.IDLE) {   // (ignored while the automatic shooting runs)
+                if (tagAim) {
+                    tagAim = false;
+                    tagNote = "stopped";
+                } else if (!cameraUp) {
+                    tagNote = "camera is DOWN (CIRCLE = camera UP first)";
+                } else if (!driverTurning && !driverPointing) {
+                    tagAim = true;
+                    tagNote = "";
                 }
             }
+            TagTarget tagTarget = cameraUp ? findTagTarget(tagFinder) : null;
+            if (tagAim && (driverTurning || driverPointing)) {
+                tagAim = false;   // the driver turns by hand: hand the turning back
+                tagNote = "cancelled by driver";
+            }
+            if (tagAim) {
+                pointTurning = false;   // forget an old POINT direction, so the robot doesn't swing back to it later
+                if (tagTarget != null) {
+                    turn = aimTurn(tagTarget.aimX - CAMERA_WIDTH / 2.0);   // aims at the middle of the whole group
+                    autoTurning = true;   // heading hold stays out of the way while aiming
+                }
+                // No tag in view: no turn here, heading hold keeps the robot still until a tag shows up.
+            }
 
-            if (hitState != HitState.IDLE) {
-                // Everything below drives in the robot's own frame (where the camera looks) and starts from "stand still".
-                driveHeading = 0;
-                x = 0;
-                y = 0;
-                turn = 0;
-                // Forget the old POINT direction, so the robot doesn't swing back to it when the ball grab ends.
+            // ------------------------------------------------ GO_HOME (temporary): SQUARE drives back to the INIT spot
+            if (squarePressed && shot == ShotState.IDLE) {   // (ignored while the automatic shooting runs)
+                if (goingHome) {
+                    goingHome = false;
+                    homeNote = "stopped";
+                } else if (!odometryOk) {
+                    homeNote = "can't: odometry not ready";
+                    gamepad1.rumble(1000);
+                } else {
+                    goingHome = true;
+                    homeController.reset();   // no old speed from an earlier drive
+                    homeClosestCm = Double.MAX_VALUE;
+                    homeTimer.reset();
+                    homeNote = "";
+                    tagAim = false;   // only one automatic job at a time
+                }
+            }
+            if (goingHome && (driverUsingSticks || !odometryOk || tagAim || homeTimer.seconds() > HOME_TIMEOUT_S)) {
+                goingHome = false;
+                homeNote = driverUsingSticks ? "cancelled by driver" : !odometryOk ? "stopped: odometry lost"
+                        : tagAim ? "stopped (HOME)" : "stopped: took too long";
+                gamepad1.rumble(driverUsingSticks ? 200 : 1000);
+            }
+            if (goingHome) {
+                // The shared GoToPose controller (tuned with experimental/GoHomeTuner): home = the start position
+                // (where the robot was at INIT), in field coordinates. Its outputs are in the robot's own frame.
+                boolean arrived = homeController.update(odo.xCm, odo.yCm, odo.headingDeg, odo.turnRateDegPerS,
+                        START_X_CM[startIndex], START_Y_CM[startIndex], START_HEADING_DEG[startIndex]);
+                homeClosestCm = Math.min(homeClosestCm, homeController.distanceCm);
+                driveHeading = 0;   // x / y below are in the robot's own frame
                 pointTurning = false;
-
-                if (hitState == HitState.LOST && target != null) {
-                    hitState = HitState.APPROACH;   // found it again
-                    ballLostTimer.reset();
+                boolean runaway = homeController.distanceCm > homeClosestCm + RUNAWAY_CM;
+                if (arrived || runaway) {
+                    goingHome = false;
+                    homeNote = arrived ? "arrived home"
+                            : "RUNAWAY STOP: it got farther from home instead of closer. The odometry doesn't match how the robot moves (pod direction / heading wrong?)";
+                    gamepad1.rumble(arrived ? 300 : 1500);
+                    x = 0;
+                    y = 0;
+                    turn = 0;
+                } else {
+                    y = homeController.forwardPower;
+                    x = homeController.rightPower;        // the drive's x is + = right
+                    turn = homeController.clockwisePower; // the drive's turn is + = clockwise
                 }
-                // While searching, a ball must stay in view for LOCK_CONFIRM_SECONDS (robot standing still)
-                // before the robot locks onto it. One flickering blob must not send the robot off.
-                boolean confirming = false;
-                if (hitState == HitState.SEARCH && target != null) {
-                    if (seenTimer.seconds() >= LOCK_CONFIRM_SECONDS) {
-                        hitState = HitState.APPROACH;
-                        ballLostTimer.reset();
-                    } else {
-                        confirming = true;
-                    }
-                }
-
-                if (hitState == HitState.APPROACH) {
-                    boolean startPush = false;
-                    if (target != null) {
-                        ballLostTimer.reset();
-                        lastBallDistanceCm = distanceCm;
-                        lastBallErrorPx = aimErrorPx;
-                        lastSeenHeadingDeg = headingDeg;
-                        if (tooCloseToMeasure || distanceCm < HIT_PUSH_START_CM) {
-                            startPush = true;
-                        } else {
-                            turn = aimTurn(aimErrorPx);
-                            y = HIT_APPROACH_POWER * centeredFactor;
-                        }
-                    } else if (ballLostTimer.seconds() < HIT_LOST_GRACE_SECONDS) {
-                        y = HIT_APPROACH_POWER;   // the ball flickered out of view, keep going straight
-                    } else if (lastBallDistanceCm < HIT_LOST_NEAR_CM) {
-                        startPush = true;         // it was close, so it is probably just below the camera now
-                    } else {
-                        hitState = HitState.LOST; // it was far: go looking for it
-                    }
-                    if (startPush) {
-                        hitState = HitState.PUSH;
-                        pushHeadingDeg = headingDeg;
-                        pushTimer.reset();
-                        pushPid.reset();
-                    }
-                }
-
-                if (hitState == HitState.PUSH) {
-                    if (pushTimer.seconds() >= HIT_PUSH_SECONDS) {
-                        hitsDone++;
-                        hitNote = "ball hit";
-                        if (SEARCH_AGAIN_AFTER_HIT) {
-                            hitState = HitState.SEARCH;   // look for the next ball
-                        } else {
-                            hitState = HitState.IDLE;
-                        }
-                    } else {
-                        // Drive straight, holding the heading the push started with.
-                        y = HIT_PUSH_POWER;
-                        double pushErrorDeg = AngleUnit.normalizeDegrees(pushHeadingDeg - headingDeg);
-                        turn = Range.clip(-pushPid.update(pushErrorDeg), -MAX_PUSH_TURN_POWER, MAX_PUSH_TURN_POWER);
-                    }
-                }
-
-                if (hitState == HitState.LOST) {
-                    double turnedDeg = Math.abs(AngleUnit.normalizeDegrees(headingDeg - lastSeenHeadingDeg));
-                    if (ballLostTimer.seconds() > LOST_SECONDS || turnedDeg > LOST_MAX_TURN_DEG) {
-                        hitNote = "lost the ball";
-                        if (SEARCH_AGAIN_AFTER_HIT) {
-                            hitState = HitState.SEARCH;
-                        } else {
-                            hitState = HitState.IDLE;
-                        }
-                    } else {
-                        // Ball left on the right (+ error) -> clockwise (+ turn). Near the center -> just wait,
-                        // it probably flickered out or rolled under the camera.
-                        turn = Math.abs(lastBallErrorPx) < LOST_EDGE_PX
-                                ? 0 : Math.signum(lastBallErrorPx) * LOST_TURN_POWER;
-                    }
-                }
-
-                if (hitState == HitState.SEARCH) {
-                    // Spin around and around (full circles) until a ball is seen.
-                    // Something is in view but not confirmed yet: stand still and look at it.
-                    turn = confirming ? 0 : SEARCH_DIRECTION * SEARCH_TURN_POWER;
-                }
-
-                // IDLE (the ball grab just ended) stands still, so heading hold may keep the robot pointing the same way.
-                autoTurning = hitState != HitState.IDLE;
+                autoTurning = goingHome;   // heading hold stays out of the way while driving home
             }
+
+            // ------------------------------------------------ AUTOMATIC SHOOTING: RIGHT TRIGGER (LEFT TRIGGER = cancel)
+            // See "AUTOMATIC SHOOTING" at the top for the steps. Everything is in field coordinates (Pedro's odometry).
+            if (shootPressed && shot == ShotState.IDLE) {
+                if (!odometryOk) {
+                    shotNote = "can't: odometry not ready (DPAD UP = shoot right here)";
+                    gamepad1.rumble(1000);
+                } else {
+                    // The shooting spot of our alliance nearest to the robot now.
+                    double bestCm = Double.MAX_VALUE;
+                    for (int s = 0; s < SPOT_NAMES.length; s++) {
+                        double d = Math.hypot(SPOT_X_CM[s] - odo.xCm, SPOT_Y_CM[s] - odo.yCm);
+                        if (SPOT_IS_RED[s] == isRed && d < bestCm) {
+                            bestCm = d;
+                            shotSpot = s;
+                        }
+                    }
+                    shotTargetHeading = AngleUnit.normalizeDegrees(SPOT_AIM_DEG[shotSpot] - SHOOTER_DIRECTION_DEG);
+                    shot = ShotState.DRIVING;
+                    shotController.reset();
+                    shotStepTimer.reset();
+                    feedSeconds = 0;
+                    shotClosestCm = Double.MAX_VALUE;
+                    shotNote = "";
+                    goingHome = false;   // only one automatic job at a time
+                    tagAim = false;
+                    if (intakeState == IntakeState.SHOOTING) {
+                        intakeState = IntakeState.COLLECTING;   // a DPAD UP feeding ends here
+                    }
+                }
+            }
+            if (shot != ShotState.IDLE) {
+                // Drives / holds the spot in every step (also while feeding, so a push is resisted at once).
+                boolean atSpot = shotController.update(odo.xCm, odo.yCm, odo.headingDeg, odo.turnRateDegPerS,
+                        SPOT_X_CM[shotSpot], SPOT_Y_CM[shotSpot], shotTargetHeading);
+                boolean driving = shot == ShotState.DRIVING || shot == ShotState.RECOVERING;
+                if (driving) {
+                    shotClosestCm = Math.min(shotClosestCm, shotController.distanceCm);
+                }
+                String stopNote = null;    // set = the shooting ends this loop
+                boolean stopBad = false;   // true = long buzz (something went wrong)
+                if (cancelPressed) {
+                    stopNote = "cancelled (LEFT TRIGGER)";
+                } else if (!odometryOk) {
+                    stopNote = "stopped: odometry lost";
+                    stopBad = true;
+                } else if (driving && shotController.distanceCm > shotClosestCm + RUNAWAY_CM) {
+                    // Getting FARTHER from the spot while driving to it: the odometry doesn't match the real motion.
+                    stopNote = "RUNAWAY STOP: it got farther from the spot instead of closer. The odometry doesn't match how the robot moves (pod direction / heading wrong?)";
+                    stopBad = true;
+                } else if (shot == ShotState.DRIVING) {
+                    if (atSpot) {
+                        shot = ShotState.SPINUP;   // at the spot: shoot right away
+                        shotStepTimer.reset();
+                    } else if (shotStepTimer.seconds() > SHOOT_DRIVE_TIMEOUT_S) {
+                        stopNote = "gave up: couldn't reach the spot";
+                        stopBad = true;
+                    }
+                } else if (shot == ShotState.SPINUP) {
+                    if (shooterAtSpeed || shotStepTimer.seconds() > SHOOTER_SPEED_WAIT_S) {
+                        shot = ShotState.FEEDING;
+                        lastFeedNanos = System.nanoTime();
+                    }
+                } else if (shot == ShotState.FEEDING) {
+                    long now = System.nanoTime();
+                    feedSeconds += (now - lastFeedNanos) / 1e9;
+                    lastFeedNanos = now;
+                    if (shotController.distanceCm > PUSHED_CM || Math.abs(shotController.headingErrorDeg) > PUSHED_DEG) {
+                        shot = ShotState.RECOVERING;   // pushed: no new ball until we are back
+                        shotStepTimer.reset();
+                        shotClosestCm = shotController.distanceCm;   // the runaway check starts again from here
+                        gamepad1.rumble(200);
+                    } else if (feedSeconds >= SHOOT_SECONDS) {
+                        stopNote = "done";
+                    }
+                } else if (shot == ShotState.RECOVERING) {
+                    if (atSpot) {
+                        shot = ShotState.FEEDING;      // back: feed the rest of the time
+                        lastFeedNanos = System.nanoTime();
+                    } else if (shotStepTimer.seconds() > SHOOT_RECOVER_TIMEOUT_S) {
+                        stopNote = "gave up: couldn't get back after a push";
+                        stopBad = true;
+                    }
+                }
+
+                if (stopNote != null) {
+                    shot = ShotState.IDLE;
+                    shotNote = stopNote;
+                    intakeState = IntakeState.COLLECTING;   // back to pickup
+                    gamepad1.rumble(stopBad ? 1000 : 300);
+                    x = 0;
+                    y = 0;
+                    turn = 0;
+                } else {
+                    y = shotController.forwardPower;
+                    x = shotController.rightPower;          // the drive's x is + = right
+                    turn = shotController.clockwisePower;   // the drive's turn is + = clockwise
+                }
+                driveHeading = 0;      // x / y are in the robot's own frame
+                pointTurning = false;
+                autoTurning = true;    // heading hold stays out of the way
+            }
+
+            // ------------------------------------------------ intake motors (after the shooting decided what it needs)
+            boolean feeding = intakeState == IntakeState.SHOOTING || shot == ShotState.FEEDING;
+            double m0Power = 0;   // 1st stage
+            double m3Power = 0;   // 2nd stage
+            double m1Power = 0;   // 3rd stage
+            if (feeding) {
+                m0Power = M0_SHOOT_POWER;   // shooting: all three stages (wins over everything else)
+                m3Power = M3_SHOOT_POWER;
+                m1Power = M1_SHOOT_POWER;
+            } else if (ARM_DOWN_RUNS_INTAKE && armDown) {
+                m0Power = ARM_DOWN_INTAKE_POWER;   // arm DOWN: the intake spins by itself
+            } else if (intakeState == IntakeState.COLLECTING || shot != ShotState.IDLE) {
+                m0Power = INTAKE_POWER;     // pickup: only the 1st stage, the 2nd and 3rd stay still
+            }
+            // Straight to the motors (the PowerRamp soft start was removed on 2026-12-08).
+            intake.setPower(m0Power);
+            intake2.setPower(m3Power);
+            intake3.setPower(m1Power);
 
             // ------------------------------------------------ POINT turning (TRIANGLE switches it on / off)
             // The robot turns to face the way the right stick points. The direction is measured like the drive's:
@@ -684,25 +1164,35 @@ public class MainTeleOp extends LinearOpMode {
                 rr /= scale;
             }
 
+            // Straight to the wheels (the PowerRamp soft start was removed on 2026-12-08: it made driving laggy).
             frontLeft.setPower(fl);
             frontRight.setPower(fr);
             rearLeft.setPower(rl);
             rearRight.setPower(rr);
 
-            // ------------------------------------------------ telemetry (short on purpose)
-            String intakeText;
-            if (intakeState == IntakeState.COLLECTING) {
-                intakeText = "COLLECTING (DPAD DOWN = stop, DPAD UP = shoot)";
-            } else if (intakeState == IntakeState.SHOOTING) {
-                intakeText = "SHOOTING (DPAD UP = end)";
-            } else if (grabIntake) {
-                intakeText = "COLLECTING (on by itself during the ball grab)";
-            } else {
-                intakeText = "off (DPAD DOWN = collect, DPAD UP = shoot)";
-            }
-            telemetry.addLine(CODE_VERSION);
-            telemetry.addData("intake", intakeText);
+            // ------------------------------------------------ telemetry: ONLY shooter, AprilTags, odometry
+            // Everything else is commented out (TELEMETRY_OFF, 2026-12-07). Remove the "//" to show a line again.
+            // telemetry.addLine(CODE_VERSION);                                                                       // TELEMETRY_OFF
+            // String intakeText = intakeState == IntakeState.SHOOTING ? "SHOOTING (DPAD UP = end)"                   // TELEMETRY_OFF
+            //         : intakeState == IntakeState.COLLECTING ? "COLLECTING (DPAD DOWN = stop)"                      // TELEMETRY_OFF
+            //         : armDown ? "COLLECTING (arm is DOWN)" : "off (DPAD DOWN = collect, DPAD UP = shoot)";         // TELEMETRY_OFF
+            // telemetry.addData("intake", intakeText);                                                               // TELEMETRY_OFF
+            // telemetry.addData("turning", pointTurnMode ? "POINT (TRIANGLE = normal)" : "NORMAL (TRIANGLE = point)");// TELEMETRY_OFF
+            // telemetry.addData("heading", String.format("%.0f deg%s", headingDeg,                                   // TELEMETRY_OFF
+            //         pointTurning ? String.format(", turning to %.0f", pointTargetDeg)                              // TELEMETRY_OFF
+            //                 : holding ? String.format(", holding %.0f", holdHeadingDeg) : ""));                    // TELEMETRY_OFF
+            // double armPos = armDown ? ARM_DOWN : ARM_UP;                                                           // TELEMETRY_OFF
+            // telemetry.addData("ball arm", String.format("%s (sR %.2f, sL %.2f) (CROSS = switch)",                  // TELEMETRY_OFF
+            //         armDown ? "DOWN" : "UP", armPos, armPos + ARM_SL_OFFSET));                                     // TELEMETRY_OFF
+            // double cameraPos = cameraUp ? CAMERA_UP : CAMERA_DOWN;                                                 // TELEMETRY_OFF
+            // telemetry.addData("camera", String.format("%s (s2R %.2f, s2L %.2f) (CIRCLE = switch)",                 // TELEMETRY_OFF
+            //         cameraUp ? "UP" : "DOWN", cameraPos, cameraPos + CAMERA_S2L_OFFSET));                          // TELEMETRY_OFF
 
+            // Loop speed (2026-12-07): how many times a second the whole loop runs (more = quicker reactions),
+            // and the slowest single loop in the last second.
+            telemetry.addData("loop", String.format("%.0f per second (slowest %.0f ms)", shownLoopsPerSecond, shownSlowestLoopMs));
+
+            // Shooter speed.
             StringBuilder shooterText = new StringBuilder();
             for (int i = 0; i < shooters.length; i++) {
                 shooterText.append(String.format("%s %.0f rpm%s   ", shooterNames[i], shooterRpm[i],
@@ -711,50 +1201,96 @@ public class MainTeleOp extends LinearOpMode {
             if (SHOOTER_FULL_POWER) {
                 shooterText.append("FULL POWER");
             } else {
-                shooterText.append(String.format("target %.0f  %s", SHOOTER_RPM, shooterAtSpeed ? "AT SPEED" : "spinning up / recovering"));
+                shooterText.append(String.format("target %.0f  %s  [%s]", shooterTargetRpm,
+                        shooterAtSpeed ? "AT SPEED" : "spinning up / recovering",
+                        shooterAggressive ? "aggressive" : String.format("soft start %.0f rpm", shooterGoalRpm)));
+                // if (RPM_ADJUST_ENABLED) {                                                                                 // RPM_ADJUST
+                //     shooterText.append("  (LB = -" + (int) RPM_ADJUST_STEP + ", RB = +" + (int) RPM_ADJUST_STEP + ")");   // RPM_ADJUST
+                // }                                                                                                       // RPM_ADJUST
             }
             telemetry.addData("shooter", shooterText.toString());
 
-            String ballText;
-            switch (hitState) {
-                case SEARCH:   ballText = (target != null ? "checking what it sees..." : "searching...")
-                                       + " (HOME = stop)"; break;
-                case APPROACH: ballText = target == null ? "driving at the ball (lost from view)"
-                                       : String.format("driving at the ball ~%.0f cm", distanceCm); break;
-                case LOST:     ballText = "ball lost, turning to find it again"; break;
-                case PUSH:     ballText = "HITTING the ball"; break;
-                default:       ballText = (hitNote.isEmpty() ? "ready" : hitNote) + " (HOME = go for the balls)"; break;
+            // Automatic shooting + speed mode (2026-12-07j).
+            String shotText;
+            if (shot == ShotState.IDLE) {
+                shotText = intakeState == IntakeState.SHOOTING
+                        ? String.format("SHOOTING RIGHT HERE %.1f / %.0f s (LT = stop)", manualShootTimer.seconds(), SHOOT_SECONDS)
+                        : (shotNote.isEmpty() ? "ready" : shotNote) + " (RT = shoot)";
+            } else {
+                shotText = String.format("%s -> %s, %.0f cm / %.1f deg off, fed %.1f / %.0f s (LT = cancel)",
+                        shot, SPOT_NAMES[shotSpot], shotController.distanceCm, shotController.headingErrorDeg,
+                        feedSeconds, SHOOT_SECONDS);
             }
-            telemetry.addData("ball grab", ballText + "   hits so far: " + hitsDone);
-            // What the camera sees. If the robot drives at nothing, look here: a huge "biggest" or many blobs
-            // means the yellow range is catching more than the balls.
-            telemetry.addData("camera sees", String.format("%d yellow blob(s), biggest %.0f px, roundness %.2f -> %s",
-                    rawBlobCount, rawBiggestArea, rawBiggestCircularity,
-                    target == null ? "no ball"
-                            : String.format("%d ball(s) in the best group, nearest ~%.0f cm", target.count, distanceCm)));
-            telemetry.addData("white balance", String.format("red x%.2f  green x%.2f  blue x%.2f  (measured on %.0f%% of the picture)",
-                    colorFix.getRedGain(), colorFix.getGreenGain(), colorFix.getBlueGain(),
-                    colorFix.getMeasuredShare() * 100));
-            addColorProbeTelemetry(colorProbe);
-            telemetry.addData("turning", pointTurnMode
-                    ? "POINT: the robot faces where the right stick points (TRIANGLE = normal)"
-                    : "NORMAL: right stick left / right (TRIANGLE = point mode)");
-            String headingText = String.format("%.0f deg", headingDeg);
-            if (pointTurning) {
-                headingText += String.format(", turning to %.0f", pointTargetDeg);
-            } else if (holding) {
-                headingText += String.format(", holding %.0f", holdHeadingDeg);
+            telemetry.addData("auto shoot", shotText);
+            telemetry.addData("speed", fastSpeed ? "SPEED 2 (full)  (LB = precise)" : "PRECISE (half)  (RB = SPEED 2)");
+
+            // AprilTags.
+            String tagText;
+            if (!cameraUp) {
+                tagText = "camera DOWN (CIRCLE = camera UP, then HOME = aim)";
+            } else if (tagAim) {
+                tagText = tagTarget == null ? "ON, no tag in view, waiting (HOME = stop)"
+                        : String.format("ON, aiming at %s, %.0f px off center (HOME = stop)",
+                                tagTarget.groupName, tagTarget.aimX - CAMERA_WIDTH / 2.0);
+            } else {
+                tagText = (tagNote.isEmpty() ? "ready" : tagNote) + " (HOME = aim)";
             }
-            telemetry.addData("heading", headingText);
-            telemetry.addData("servo " + SERVO_NAME, String.format("%.2f (CROSS = switch)",
-                    servoAtPosition2 ? SERVO_POSITION_2 : SERVO_POSITION_1));
+            telemetry.addData("AprilTag aim", tagText);
+            if (cameraUp) {
+                // One line per tag group in view: these are the numbers to write down at the best shooting spot.
+                //   distance = from the camera to the middle of the group, along the floor
+                //   bearing  = how far the group is from straight ahead (+ = to the LEFT, 0 = dead ahead)
+                //   tag yaw  = how much the robot looks at the group from the side (0 = straight in front of it)
+                if (tagReadouts.isEmpty()) {
+                    telemetry.addData("tags seen", "none");
+                }
+                for (String line : tagReadouts) {
+                    telemetry.addLine(line);
+                }
+            }
+
+            // Odometry (Pedro) + the start position it counts from.
+            telemetry.addData("start", START_NAMES[startIndex]);
+            addOdometryTelemetry(odo);
+            if (HEADING_FROM_PINPOINT && !headingFromPinpoint) {
+                telemetry.addData("heading from", "REV IMU (no Pinpoint found)");
+            }
+            String homeText = goingHome
+                    ? String.format("DRIVING HOME, %.0f cm to go (SQUARE = stop)", homeController.distanceCm)
+                    : (homeNote.isEmpty() ? "ready" : homeNote) + " (SQUARE = drive home)";
+            telemetry.addData("go home", homeText);
             telemetry.update();
+
+            // Live field view on Panels: the robot, and the target while an automatic drive runs.
+            if (shot != ShotState.IDLE) {
+                odo.drawOnField(SPOT_X_CM[shotSpot], SPOT_Y_CM[shotSpot], shotTargetHeading);
+            } else if (goingHome) {
+                odo.drawOnField(START_X_CM[startIndex], START_Y_CM[startIndex], START_HEADING_DEG[startIndex]);
+            } else {
+                odo.drawOnField(Double.NaN, 0, 0);
+            }
         }
 
         visionPortal.close();
     }
 
-    // Turn power that moves the ball to the picture's center.
+    // Moves both ball arm servos together: sR gets the position, sL the same + ARM_SL_OFFSET, so they stay in sync.
+    private static void setArm(Servo armL, Servo armR, boolean down) {
+        setServoPair(armL, armR, down ? ARM_DOWN : ARM_UP, ARM_SL_OFFSET);
+    }
+
+    // Moves both camera servos together: s2R gets the position, s2L the same + CAMERA_S2L_OFFSET.
+    private static void setCamera(Servo cameraL, Servo cameraR, boolean up) {
+        setServoPair(cameraL, cameraR, up ? CAMERA_UP : CAMERA_DOWN, CAMERA_S2L_OFFSET);
+    }
+
+    // Two servos on the same part: the right one gets pos, the left one pos + leftOffset (both kept inside 0..1).
+    private static void setServoPair(Servo left, Servo right, double pos, double leftOffset) {
+        right.setPosition(Range.clip(pos, 0.0, 1.0));
+        left.setPosition(Range.clip(pos + leftOffset, 0.0, 1.0));
+    }
+
+    // Turn power that moves the tag group to the picture's center.
     // The PID restarts fresh if it wasn't used in the previous loop, so old values don't carry over.
     double aimTurn(double aimErrorPx) {
         if (lastAimLoop != loopCount - 1) {
@@ -764,120 +1300,112 @@ public class MainTeleOp extends LinearOpMode {
         if (Math.abs(aimErrorPx) < AIM_TOLERANCE_PX) {
             return 0;
         }
-        // Ball right of center (+ error) needs a clockwise turn, which is + turn power, so no sign flip.
+        // Target right of center (+ error) needs a clockwise turn, which is + turn power, so no sign flip.
         double turn = aimPid.update(aimErrorPx) + Math.signum(aimErrorPx) * AIM_MIN_POWER;
         return Range.clip(turn, -MAX_AIM_TURN_POWER, MAX_AIM_TURN_POWER);
     }
 
-    // The color in the white box in the middle of the stream, and whether it is inside BALL_COLOR.
-    void addColorProbeTelemetry(ColorSampler probe) {
-        boolean inside = probe.getY() >= BALL_MIN_Y && probe.getY() <= BALL_MAX_Y
-                && probe.getCr() >= BALL_MIN_CR && probe.getCr() <= BALL_MAX_CR
-                && probe.getCb() >= BALL_MIN_CB && probe.getCb() <= BALL_MAX_CB;
-        telemetry.addData("color in the white box", String.format("Y %.0f  Cr %.0f  Cb %.0f  -> %s",
-                probe.getY(), probe.getCr(), probe.getCb(), inside ? "BALL COLOR" : "not ball color"));
-    }
-
-    // Picks what to drive at: among all round blobs of the right color and a sensible size, the biggest GROUP of
-    // balls (balls whose centers are within CLUSTER_DISTANCE_PX of each other; most ball area wins).
-    // Returns null if there is no ball. Also fills the rawBlob* numbers for the telemetry.
-    Target findTarget(ColorBlobLocatorProcessor locator) {
-        List<ColorBlobLocatorProcessor.Blob> blobs = new ArrayList<>(locator.getBlobs());
-        rawBlobCount = blobs.size();
-        rawBiggestArea = 0;
-        rawBiggestCircularity = 0;
-        for (ColorBlobLocatorProcessor.Blob blob : blobs) {
-            if (blob.getContourArea() > rawBiggestArea) {
-                rawBiggestArea = blob.getContourArea();
-                rawBiggestCircularity = blob.getCircularity();
+    // Picks the AprilTag group to aim at: among the groups switched on in TAG_AIM_GROUP_ON, the closest one.
+    // Returns null if no wanted group is in view. Also fills tagReadouts (distance / angles of every group in view)
+    // for the telemetry.
+    // Note (2026-12-07): with the BioBuzz library the SDK reports tags 30-45 ONLY as whole groups ("clusters",
+    // AprilTagClusterDetection, one per basket / wall), never as single tags. The old code only looked at single
+    // tags, so it could never see them. The group's numbers come from every tag of it in view, so they are steadier.
+    TagTarget findTagTarget(AprilTagProcessor finder) {
+        tagReadouts.clear();
+        TagTarget best = null;
+        double bestRange = 0;
+        for (AprilTagDetection detection : finder.getDetections()) {
+            String name;
+            if (detection instanceof AprilTagClusterDetection) {
+                AprilTagClusterDetection cluster = (AprilTagClusterDetection) detection;
+                name = cluster.metadata.name + " (" + cluster.percentClusterFound + "% of its tags)";
+            } else if (detection instanceof AprilTagSingleDetection) {
+                name = "tag " + ((AprilTagSingleDetection) detection).id;   // a tag that is not in a group
+            } else {
+                continue;
             }
-        }
+            if (detection.ftcPose == null || detection.ftcPose.y <= 0) {
+                tagReadouts.add(name + ": seen, but no distance (unknown tag size)");
+                continue;
+            }
+            tagReadouts.add(String.format("%s: distance %.1f cm, bearing %.1f deg, tag yaw %.1f deg  (sideways %.1f, ahead %.1f cm)",
+                    name, detection.ftcPose.range, detection.ftcPose.bearing, detection.ftcPose.yaw,
+                    detection.ftcPose.x, detection.ftcPose.y));
 
-        ColorBlobLocatorProcessor.Util.filterByCriteria(
-                ColorBlobLocatorProcessor.BlobCriteria.BY_CONTOUR_AREA, BALL_MIN_AREA, BALL_MAX_AREA, blobs);
-        ColorBlobLocatorProcessor.Util.filterByCriteria(
-                ColorBlobLocatorProcessor.BlobCriteria.BY_CIRCULARITY, BALL_MIN_CIRCULARITY, 1, blobs);
-        if (blobs.isEmpty()) {
-            return null;
-        }
-
-        // For each ball: how much ball area sits around it (itself included)? The best ball marks the best group.
-        ColorBlobLocatorProcessor.Blob bestCenter = null;
-        double bestScore = -1;
-        for (ColorBlobLocatorProcessor.Blob a : blobs) {
-            double score = 0;
-            for (ColorBlobLocatorProcessor.Blob b : blobs) {
-                if (distancePx(a, b) <= CLUSTER_DISTANCE_PX) {
-                    score += b.getContourArea();
+            if (!(detection instanceof AprilTagClusterDetection)) {
+                continue;   // only the field's tag groups can be aimed at
+            }
+            String groupName = ((AprilTagClusterDetection) detection).metadata.name;
+            int group = -1;
+            for (int g = 0; g < TAG_GROUP_NAMES.length; g++) {
+                if (TAG_GROUP_NAMES[g].equals(groupName)) {
+                    group = g;
                 }
             }
-            if (score > bestScore) {
-                bestScore = score;
-                bestCenter = a;
+            if (group < 0 || !TAG_AIM_GROUP_ON[group]) {
+                continue;
+            }
+            if (best == null || detection.ftcPose.range < bestRange) {
+                // Where the middle of the group is in the picture: x sideways / y ahead, times the lens focal length.
+                double aimX = TAG_LENS_CX + TAG_LENS_FX * detection.ftcPose.x / detection.ftcPose.y;
+                best = new TagTarget(groupName, aimX);
+                bestRange = detection.ftcPose.range;
             }
         }
+        return best;
+    }
 
-        // The group = every ball near that one. Aim at the group's middle (weighted by size), measure the nearest ball.
-        Ball closest = null;
-        double weightedX = 0;
-        double totalArea = 0;
-        int count = 0;
-        for (ColorBlobLocatorProcessor.Blob b : blobs) {
-            if (distancePx(bestCenter, b) <= CLUSTER_DISTANCE_PX) {
-                count++;
-                weightedX += b.getCircle().getX() * b.getContourArea();
-                totalArea += b.getContourArea();
-                if (closest == null || b.getContourArea() > closest.blob.getContourArea()) {
-                    closest = new Ball(b);
-                }
+    // Which of TAG_GROUP_NAMES a detection is (-1 = not one of the field's tag groups).
+    static int tagGroupIndex(AprilTagDetection detection) {
+        if (!(detection instanceof AprilTagClusterDetection)) {
+            return -1;
+        }
+        String name = ((AprilTagClusterDetection) detection).metadata.name;
+        for (int g = 0; g < TAG_GROUP_NAMES.length; g++) {
+            if (TAG_GROUP_NAMES[g].equals(name)) {
+                return g;
             }
         }
-        return new Target(closest, weightedX / totalArea, count);
+        return -1;
     }
 
-    static double distancePx(ColorBlobLocatorProcessor.Blob a, ColorBlobLocatorProcessor.Blob b) {
-        return Math.hypot(a.getCircle().getX() - b.getCircle().getX(), a.getCircle().getY() - b.getCircle().getY());
+    // Odometry lines for the telemetry (2026-12-08, Pedro): field position, how far each pod rolled since the reset
+    // (for checking directions and cm with a tape measure, without any heading math), warnings.
+    void addOdometryTelemetry(PedroOdometry odo) {
+        if (!odo.found()) {
+            telemetry.addData("odometry", "NOT FOUND: add \"" + PINPOINT_NAME
+                    + "\" (goBILDA Pinpoint) to the DS config, Expansion Hub I2C bus 1");
+            return;
+        }
+        telemetry.addData("field pos (Pedro)", String.format("X %.1f cm  Y %.1f cm  heading %.1f deg  [%s, fw v%d]",
+                odo.xCm, odo.yCm, odo.headingDeg, odo.status, odo.firmware));
+        // Pod travel since the reset: push straight FORWARD 100 cm -> X pod +100, Y pod ~0. Push LEFT 100 cm -> Y pod
+        // +100, X pod ~0. Counts are since the reset too, with the pod direction applied (2026-12-08; the Pinpoint's
+        // own raw counters count from power-on and ignore the direction setting). 100 cm = about 19,900 counts.
+        telemetry.addData("pods since reset", String.format("X pod (forward) %.1f cm  Y pod (left) %.1f cm   [counts %d / %d]",
+                odo.podXCm(), odo.podYCm(), odo.podXCountsSinceReset(), odo.podYCountsSinceReset()));
+        telemetry.addData("gyro calibration", PinpointReset.lastMessage);
+        if (odo.drifting()) {
+            telemetry.addLine(String.format("!! GYRO CREEPS %.2f deg/s while standing still: the robot will turn slowly by "
+                    + "itself. Keep it still, %s", odo.driftDegPerS,
+                    opModeInInit() ? "press TRIANGLE (recalibrate)." : "then STOP, INIT again without touching it."));
+        }
+        if (odo.badReadsInARow >= PedroOdometry.BAD_READS_IN_A_ROW_LIMIT) {
+            telemetry.addLine("!! ODOMETRY STUCK (garbled reads in a row): check the Pinpoint cable");
+        } else if (odo.badReads > 0) {
+            telemetry.addData("odometry bad reads", odo.badReads + " (cable / static; a few are harmless)");
+        }
     }
 
-    // What the robot drives at: the nearest ball of the best group, where to aim (x in the picture), and how many balls are in the group.
-    static class Target {
-        final Ball closest;
+    // The AprilTag group the robot turns toward, and where its middle is in the picture (x, pixels).
+    static class TagTarget {
+        final String groupName;
         final double aimX;
-        final int count;
 
-        Target(Ball closest, double aimX, int count) {
-            this.closest = closest;
+        TagTarget(String groupName, double aimX) {
+            this.groupName = groupName;
             this.aimX = aimX;
-            this.count = count;
-        }
-    }
-
-    // A detected ball: the blob the color locator found.
-    static class Ball {
-        final ColorBlobLocatorProcessor.Blob blob;
-
-        Ball(ColorBlobLocatorProcessor.Blob blob) {
-            this.blob = blob;
-        }
-
-        Circle circle() {
-            return blob.getCircle();
-        }
-
-        // Estimated distance from the camera lens, based on how big the ball looks (see CALIBRATION_*).
-        double distanceCm() {
-            double radius = Math.max(1, circle().getRadius());
-            return CALIBRATION_DISTANCE_CM * CALIBRATION_RADIUS_PX / radius;
-        }
-
-        // True if the ball is cut off by the top or bottom of the picture, so its size can't be trusted.
-        boolean touchesTopOrBottom() {
-            for (Point p : blob.getContourPoints()) {
-                if (p.y <= 2 || p.y >= CAMERA_HEIGHT - 3) {
-                    return true;
-                }
-            }
-            return false;
         }
     }
 }
