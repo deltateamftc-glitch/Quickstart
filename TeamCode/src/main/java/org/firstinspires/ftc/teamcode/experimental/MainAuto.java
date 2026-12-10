@@ -19,6 +19,7 @@ import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.Final.MainTeleOp;
+import org.firstinspires.ftc.teamcode.CameraAutoExposure;
 import org.firstinspires.ftc.teamcode.GoToPose;
 import org.firstinspires.ftc.teamcode.PedroOdometry;
 import org.firstinspires.ftc.teamcode.PinpointReset;
@@ -60,7 +61,7 @@ import java.util.Set;
 @Autonomous(name = "Main Auto", group = "Auto", preselectTeleOp = "Main TeleOp")
 public class MainAuto extends LinearOpMode {
 
-    static final String CODE_VERSION = "MAIN AUTO 2026-12-10c: shoot, tip check, corner pollen (intake only, arm UP), shoot again";
+    static final String CODE_VERSION = "MAIN AUTO 2026-12-10d: + own camera auto exposure / white balance";
 
     // ---------------------------------------------------------------- the auto's own numbers (tune these)
     static final int FIRST_CELL = 0;                // the cell that starts tipped UP: 0 = audience-side (C3 / D3), 1 = far (C4 / D4)
@@ -315,7 +316,11 @@ public class MainAuto extends LinearOpMode {
                 .setSuppressCalibrationWarnings(true)
                 .build();
         tagFinder.setDecimation(TAG_DECIMATION);
+        // Our own automatic exposure + white balance (teamcode/CameraAutoExposure): the webcam's own one made the
+        // picture far too dark, so the tip check never saw the tags. Measures only (added FIRST), corrects in update().
+        CameraAutoExposure cameraExposure = new CameraAutoExposure();
         VisionPortal visionPortal = new VisionPortal.Builder()
+                .addProcessor(cameraExposure)
                 .addProcessor(tagFinder)
                 .setCameraResolution(new Size(CAMERA_WIDTH, CAMERA_HEIGHT))
                 .setStreamFormat(VisionPortal.StreamFormat.MJPEG)
@@ -365,11 +370,14 @@ public class MainAuto extends LinearOpMode {
             if (!odo.found()) {
                 telemetry.addLine("!! NO PINPOINT in the DS config: the auto will not drive.");
             }
+            cameraExposure.update(visionPortal);   // already in INIT, so the picture is good by START
+            telemetry.addData("camera", cameraExposure.statusText());
             telemetry.update();
             odo.drawOnField(Double.NaN, 0, 0);
             sleep(50);
         }
         if (isStopRequested()) {
+            cameraExposure.restoreCameraAuto(visionPortal);
             visionPortal.close();
             return;
         }
@@ -586,11 +594,18 @@ public class MainAuto extends LinearOpMode {
                             tagSeenInCheck = true;
                         }
                         if (t >= TIP_CHECK_DELAY_S + TIP_CHECK_S) {
-                            tipped = !tagSeenInCheck;
+                            // TIPPED only if the tags WERE seen before / during the shot and are gone now. Never seen
+                            // at all = we can't tell (camera can't see them from here): count it as NOT tipped, so the
+                            // robot shoots into the same cell again (2026-12-10: a too dark picture always said "tipped").
+                            tipped = tagSeenBeforeShot && !tagSeenInCheck;
                             tipChecked = true;
-                            tipNote = (tipped ? "TIPPED (" + SPOT_TAG_GROUP[spot] + " tags gone) -> next shot into the other cell"
-                                    : "not tipped (" + SPOT_TAG_GROUP[spot] + " tags still seen) -> next shot into the same cell")
-                                    + (tagSeenBeforeShot ? "" : "  !! the tags were not seen before the shot either: the camera may not see them from this spot");
+                            if (!tagSeenBeforeShot) {
+                                tipNote = "CAN'T TELL: " + SPOT_TAG_GROUP[spot] + " tags were never seen from this spot (camera angle / picture?) -> same cell again";
+                            } else if (tipped) {
+                                tipNote = "TIPPED (" + SPOT_TAG_GROUP[spot] + " tags gone) -> next shot into the other cell";
+                            } else {
+                                tipNote = "not tipped (" + SPOT_TAG_GROUP[spot] + " tags still seen) -> next shot into the same cell";
+                            }
                             stepDone = true;
                         }
                         break;
@@ -657,6 +672,8 @@ public class MainAuto extends LinearOpMode {
             }
             telemetry.addData("tip check", tipNote);
             telemetry.addData("tags seen", groupsSeen.isEmpty() ? "none" : String.join(", ", groupsSeen));
+            cameraExposure.update(visionPortal);
+            telemetry.addData("camera", cameraExposure.statusText());
             telemetry.addData("shooter", String.format("%.0f rpm (target %.0f) %s%s", shooterRpm, SHOOTER_RPM,
                     shooterAtSpeed ? "AT SPEED" : "spinning up", shooterNoEncoder ? " (NO ENCODER! plain power)" : ""));
             telemetry.addData("field pos (Pedro)", String.format("X %.1f cm  Y %.1f cm  heading %.1f deg  [%s]",
@@ -669,6 +686,7 @@ public class MainAuto extends LinearOpMode {
             }
         }
 
+        cameraExposure.restoreCameraAuto(visionPortal);   // the next OpMode gets the camera's own automatic back
         visionPortal.close();
     }
 

@@ -110,3 +110,5 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] Corner: does the intake (m0 only, arm UP) really pick up the pollen? Enough time (`PICKUP_WAIT_S`)?
 - [ ] Time: everything done within 30 s? (time line on the telemetry)
 - [ ] Blue (KÉK 1): the mirrored path
+- [ ] **Camera auto exposure** (Main + Main Auto, 2026-12-10): in INIT watch the DS Camera Stream: within 1-2 s the picture gets bright and not blue; telemetry "camera" brightness near 115. Point the camera at the lamps / window and away: it stays usable. Write down the "camera" line if it looks wrong
+- [ ] Main Auto at the first spot: "tags seen" shows RED AUDIENCE now; tip check says TIPPED / not tipped (not CAN'T TELL)

@@ -23,6 +23,7 @@ import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.teamcode.CameraAutoExposure;
 import org.firstinspires.ftc.teamcode.GoToPose;
 import org.firstinspires.ftc.teamcode.PIDController;
 import org.firstinspires.ftc.teamcode.PedroOdometry;
@@ -74,7 +75,7 @@ public class MainTeleOp extends LinearOpMode {
     // Shown at the top of the Driver Station telemetry, so you can see which version is really on the robot.
     // Change it whenever you change this file (date + a few words about what is new).
     // (The line itself is commented out in the telemetry for now, "TELEMETRY_OFF".)
-    static final String CODE_VERSION = "UPDATED VERSION 2026-12-08e: shooter reversed (other side), shooter encoder read on mec0 port";
+    static final String CODE_VERSION = "UPDATED VERSION 2026-12-10: own camera auto exposure + white balance";
 
     // ---------------------------------------------------------------- driving
     static final Rev9AxisImuOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =
@@ -555,7 +556,12 @@ public class MainTeleOp extends LinearOpMode {
                 .setSuppressCalibrationWarnings(true)
                 .build();
         tagFinder.setDecimation(TAG_DECIMATION);
+        // Our own automatic exposure + white balance (2026-12-10, teamcode/CameraAutoExposure): the webcam's own one
+        // made the picture very dark and blue (lamps / white walls in view), so the tags were not found. It only
+        // measures the picture (added FIRST), and corrects the camera's settings in update() every loop.
+        CameraAutoExposure cameraExposure = new CameraAutoExposure();
         VisionPortal visionPortal = new VisionPortal.Builder()
+                .addProcessor(cameraExposure)
                 .addProcessor(tagFinder)
                 .setCameraResolution(new Size(CAMERA_WIDTH, CAMERA_HEIGHT))
                 // Our webcam only offers 320x240 in MJPEG, not in the default YUY2 format.
@@ -655,6 +661,8 @@ public class MainTeleOp extends LinearOpMode {
             // The odometry already works now: push the robot by hand to check the directions (watch the field view).
             odo.update();
             addOdometryTelemetry(odo);
+            cameraExposure.update(visionPortal);   // already in INIT, so the picture is good by START
+            telemetry.addData("camera", cameraExposure.statusText());
             odo.drawOnField(Double.NaN, 0, 0);
             telemetry.update();
             sleep(50);
@@ -1259,6 +1267,9 @@ public class MainTeleOp extends LinearOpMode {
                     ? String.format("DRIVING HOME, %.0f cm to go (SQUARE = stop)", homeController.distanceCm)
                     : (homeNote.isEmpty() ? "ready" : homeNote) + " (SQUARE = drive home)";
             telemetry.addData("go home", homeText);
+            // Camera exposure / white balance (2026-12-10): corrected every loop, shown here.
+            cameraExposure.update(visionPortal);
+            telemetry.addData("camera", cameraExposure.statusText());
             telemetry.update();
 
             // Live field view on Panels: the robot, and the target while an automatic drive runs.
@@ -1271,6 +1282,7 @@ public class MainTeleOp extends LinearOpMode {
             }
         }
 
+        cameraExposure.restoreCameraAuto(visionPortal);   // the next OpMode gets the camera's own automatic back
         visionPortal.close();
     }
 
