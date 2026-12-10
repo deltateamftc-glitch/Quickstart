@@ -25,3 +25,12 @@ Used by: [[Ball Detection]] → [[Ball Grab]] (Main), [[Ball Detect TeleOp]].
 - Telemetry **"camera"**: brightness (target), exposure ms, gain, WB kelvin, blue / red.
 - At the end of the OpMode the camera gets its own automatic back (for OpModes without this class).
 - [[Secondary TeleOp]] and [[Ball Detect TeleOp]] don't use it yet (they still have the software color fix only).
+
+## Camera not found / Wi-Fi freezes (2026-12-10)
+Read from the Control Hub's kernel log (`adb shell dmesg`):
+- Our webcam reports itself as **"LSK Meeting Eye for Business & Home"**, USB id `1d6b:0105` (that vendor id belongs to the Linux Foundation, so it's a no-name camera; it also offers an H.265 format the hub doesn't know).
+- **USB 3.0 port lock-up:** at 12:17 that day, while an OpMode stopped the camera, the hub's USB 3.0 controller (xHCI) stopped answering ("Timeout while waiting for a slot", "device not accepting address"). After that **no camera is found on that port until the robot is switched fully OFF and ON** with the main switch. Replugging the camera or the DS "Restart Robot" do NOT help (they don't cut the power). That's why it seemed random.
+- **USB 2.0 port = Wi-Fi trouble:** inside the Control Hub the USB 2.0 port sits on the same internal hub as the **Wi-Fi chip** (Realtek 802.11ac). A camera there takes its bandwidth / power and the Wi-Fi freezes. **Always use the USB 3.0 (blue) port.**
+- [[Main TeleOp]] and [[Main Auto]] show **"!! CAMERA NOT WORKING ..."** at the top of the telemetry when the camera doesn't stream 6 s after INIT, or stops sending pictures for 2 s, with the fix (main switch off 10 s, on).
+- Don't deploy code while an OpMode has the camera open (the app is killed mid-stream).
+- If it keeps happening after power cycles: try another cable, and consider a well-known webcam (e.g. Logitech C270 / C920).

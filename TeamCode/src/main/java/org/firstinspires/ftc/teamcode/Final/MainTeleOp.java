@@ -75,7 +75,7 @@ public class MainTeleOp extends LinearOpMode {
     // Shown at the top of the Driver Station telemetry, so you can see which version is really on the robot.
     // Change it whenever you change this file (date + a few words about what is new).
     // (The line itself is commented out in the telemetry for now, "TELEMETRY_OFF".)
-    static final String CODE_VERSION = "UPDATED VERSION 2026-12-10: own camera auto exposure + white balance";
+    static final String CODE_VERSION = "UPDATED VERSION 2026-12-10b: camera auto exposure + camera not working warning";
 
     // ---------------------------------------------------------------- driving
     static final Rev9AxisImuOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =
@@ -652,6 +652,10 @@ public class MainTeleOp extends LinearOpMode {
             if (startChanged && odo.found()) {
                 odo.setFieldPoseCm(this, START_X_CM[startIndex], START_Y_CM[startIndex], START_HEADING_DEG[startIndex]);
             }
+            String cameraProblem = cameraExposure.problemText();   // camera not working: what to do (2026-12-10)
+            if (cameraProblem != null) {
+                telemetry.addLine(cameraProblem);
+            }
             telemetry.addLine("START POSITION (LB / RB = change):");
             telemetry.addLine(">> " + START_NAMES[startIndex] + " <<");
             telemetry.addData("   field", String.format("X %.0f cm, Y %.0f cm, facing %.0f deg  (%s alliance)",
@@ -1198,6 +1202,10 @@ public class MainTeleOp extends LinearOpMode {
 
             // Loop speed (2026-12-07): how many times a second the whole loop runs (more = quicker reactions),
             // and the slowest single loop in the last second.
+            String cameraProblem = cameraExposure.problemText();   // camera not working: what to do (2026-12-10)
+            if (cameraProblem != null) {
+                telemetry.addLine(cameraProblem);
+            }
             telemetry.addData("loop", String.format("%.0f per second (slowest %.0f ms)", shownLoopsPerSecond, shownSlowestLoopMs));
 
             // Shooter speed.

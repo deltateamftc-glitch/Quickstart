@@ -87,6 +87,21 @@ public class CameraAutoExposure implements VisionProcessor {
     private long lastAdjustNanos = 0;
     private String note = "waiting for the camera";
 
+    // ---------------------------------------------------------------- CAMERA NOT WORKING warning (2026-12-10)
+    // Found in the Control Hub's log on 2026-12-10: when the camera is stopped, the hub's USB 3.0 controller can LOCK
+    // UP. From then on no camera is found on that port until the robot is switched fully OFF and ON (replugging the
+    // camera or "Restart Robot" don't help). The USB 2.0 port shares an internal hub with the Wi-Fi chip, so a camera
+    // there freezes the Wi-Fi. problemText() tells the drivers what to do.
+    public static final double CAMERA_START_TIMEOUT_S = 6.0;   // not streaming this long after the first update = problem
+    public static final double NO_PICTURE_TIMEOUT_S = 2.0;     // streaming, but no new picture this long = problem
+    static final String POWER_CYCLE_HELP = "Turn the robot OFF with the MAIN SWITCH, wait 10 s, turn it ON "
+            + "(Restart Robot or replugging the camera does NOT help: the hub's USB 3.0 port is locked up). "
+            + "Camera only in the USB 3.0 (blue) port, never USB 2.0 (that freezes the Wi-Fi).";
+    private long firstUpdateNanos = 0;
+    private VisionPortal.CameraState cameraState = null;
+    private int lastSeenFrameCount = -1;
+    private long lastNewFrameNanos = 0;
+
     @Override
     public void init(int width, int height, CameraCalibration calibration) {
     }
@@ -152,7 +167,17 @@ public class CameraAutoExposure implements VisionProcessor {
 
     // Once per loop. Takes over the camera's exposure / white balance once it streams, then corrects them.
     public void update(VisionPortal portal) {
-        if (portal.getCameraState() != VisionPortal.CameraState.STREAMING) {
+        long nowNanos = System.nanoTime();
+        if (firstUpdateNanos == 0) {
+            firstUpdateNanos = nowNanos;
+        }
+        cameraState = portal.getCameraState();
+        int frames = frameCount;
+        if (frames != lastSeenFrameCount) {   // a new picture arrived since the last loop
+            lastSeenFrameCount = frames;
+            lastNewFrameNanos = nowNanos;
+        }
+        if (cameraState != VisionPortal.CameraState.STREAMING) {
             return;
         }
         if (!setUp) {
@@ -308,8 +333,35 @@ public class CameraAutoExposure implements VisionProcessor {
         }
     }
 
+    // null = the camera works. Otherwise a warning with what to do (show it at the TOP of the telemetry).
+    public String problemText() {
+        if (firstUpdateNanos == 0) {
+            return null;
+        }
+        long now = System.nanoTime();
+        double sinceStart = (now - firstUpdateNanos) / 1e9;
+        if (cameraState == VisionPortal.CameraState.ERROR) {
+            return "!! CAMERA NOT WORKING (camera ERROR). " + POWER_CYCLE_HELP;
+        }
+        if (cameraState != VisionPortal.CameraState.STREAMING) {
+            if (sinceStart > CAMERA_START_TIMEOUT_S) {
+                return String.format("!! CAMERA NOT WORKING (no picture for %.0f s, state %s). %s",
+                        sinceStart, cameraState, POWER_CYCLE_HELP);
+            }
+            return null;   // still starting up
+        }
+        double sincePicture = (now - lastNewFrameNanos) / 1e9;
+        if (sincePicture > NO_PICTURE_TIMEOUT_S) {
+            return String.format("!! CAMERA STOPPED SENDING PICTURES (%.0f s). %s", sincePicture, POWER_CYCLE_HELP);
+        }
+        return null;
+    }
+
     // One telemetry line.
     public String statusText() {
+        if (problemText() != null) {
+            return "NOT WORKING (see the !! line at the top)";
+        }
         if (!setUp) {
             return note;
         }

@@ -61,7 +61,7 @@ import java.util.Set;
 @Autonomous(name = "Main Auto", group = "Auto", preselectTeleOp = "Main TeleOp")
 public class MainAuto extends LinearOpMode {
 
-    static final String CODE_VERSION = "MAIN AUTO 2026-12-10d: + own camera auto exposure / white balance";
+    static final String CODE_VERSION = "MAIN AUTO 2026-12-10e: + camera not working warning";
 
     // ---------------------------------------------------------------- the auto's own numbers (tune these)
     static final int FIRST_CELL = 0;                // the cell that starts tipped UP: 0 = audience-side (C3 / D3), 1 = far (C4 / D4)
@@ -360,6 +360,10 @@ public class MainAuto extends LinearOpMode {
                 odo.setFieldPoseCm(this, START_X_CM[startIndex], START_Y_CM[startIndex], START_HEADING_DEG[startIndex]);
             }
             odo.update();
+            String cameraProblem = cameraExposure.problemText();   // camera not working: what to do (2026-12-10)
+            if (cameraProblem != null) {
+                telemetry.addLine(cameraProblem);
+            }
             telemetry.addLine(CODE_VERSION);
             telemetry.addLine("START POSITION (LB / RB = change):");
             telemetry.addLine(">> " + START_NAMES[startIndex] + " <<");
@@ -655,6 +659,10 @@ public class MainAuto extends LinearOpMode {
             drive(frontLeft, frontRight, rearLeft, rearRight, forward, right, clockwise);
 
             // ------------------------------------------------ telemetry
+            String cameraProblem = cameraExposure.problemText();   // camera not working: what to do (2026-12-10)
+            if (cameraProblem != null) {
+                telemetry.addLine(cameraProblem);
+            }
             telemetry.addLine(CODE_VERSION);
             telemetry.addData("time", String.format("%.1f s", autoTimer.seconds()));
             telemetry.addData("start", START_NAMES[startIndex]);

@@ -35,3 +35,8 @@ Things we tried that **didn't work**. Don't repeat them.
 ## Workflow
 - **Testing in Main by mistake (11-11)**: the intake experiments ended up in the match OpMode. Now new ideas go in [[Test TeleOp]] first.
 - **Docs drifted from the code** a few times (wrong rpm, wrong ports). Re-read the code and the DS config when in doubt.
+
+## Camera (2026-12-10)
+- **"Restart Robot" is not a power cycle.** The Control Hub's USB 3.0 port can lock up when the camera stops; only the main switch (off 10 s, on) fixes it. See [[Webcam]].
+- **Never put the webcam in USB 2.0**: it shares an internal hub with the Wi-Fi chip, the Wi-Fi freezes.
+- **Don't fix the camera picture with hand-set numbers** (exposure, kelvin): they only work in one room. Our own auto exposure / white balance (`CameraAutoExposure`) measures every picture instead.

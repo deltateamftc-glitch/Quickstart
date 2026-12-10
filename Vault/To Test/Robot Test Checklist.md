@@ -112,3 +112,4 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] Blue (KÉK 1): the mirrored path
 - [ ] **Camera auto exposure** (Main + Main Auto, 2026-12-10): in INIT watch the DS Camera Stream: within 1-2 s the picture gets bright and not blue; telemetry "camera" brightness near 115. Point the camera at the lamps / window and away: it stays usable. Write down the "camera" line if it looks wrong
 - [ ] Main Auto at the first spot: "tags seen" shows RED AUDIENCE now; tip check says TIPPED / not tipped (not CAN'T TELL)
+- [ ] Camera warning: start Main with the camera unplugged → after ~6 s the top line says "!! CAMERA NOT WORKING ..."; with the camera working the line is not there
