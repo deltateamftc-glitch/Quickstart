@@ -1,6 +1,6 @@
 ---
 tags: [todo, untested]
-updated: 2026-12-08
+updated: 2026-12-10
 ---
 # Robot Test Checklist
 
@@ -103,14 +103,20 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] Find the best shooting spot: note the RED SCORING distance / bearing / tag yaw there and give them to Claude
 
 ## Autonomous: [[Main Auto]] (since 2026-12-10)
-- [ ] DS: Autonomous list → "Main Auto", INIT, LB / RB = PIROS 1, robot at B1 facing away from the audience; telemetry shows the start, field pos and gyro OK
+- [ ] (12-10h) Both on the DS Autonomous list: "Auto kamerával" and "Auto kamera nélkül"; the INIT telemetry says which one runs
+- [ ] (12-10h) Shooting: all three intake wheels feed at 0.7 (`m1` too, was 0.5), in Main (DPAD UP / RT) and in both autos
+- [ ] (12-10h) New first shooting spot (57, 81) / 38°: does the ball land in C3? (also Main's RT)
+- [ ] (12-10h) Garden row: the robot turns to 180° past the row, goes down next to the audience wall, drives slowly along the 4 balls into the corner and backs out. Does m0 pull all 4 in, also the ones right at the wall? (else lower `GARDEN_ROW_Y`)
+- [ ] (12-10h) "Auto kamera nélkül": after the garden it parks in the red loading zone (robot partly inside, NOT touching the wall), before 30 s
+- [ ] (12-10h) Blue start: the path is turned 180° (garden at F6, shoots into D4 first, parks in the blue loading zone near the audience)
+- [ ] DS: Autonomous list → "Auto kamerával" (was "Main Auto"), INIT, LB / RB = PIROS 1, robot at B1 facing away from the audience; telemetry shows the start, field pos and gyro OK
 - [ ] First on a free floor, robot can roll: watch it drive to the first spot, shoot, go to the corner, then the second spot. Any "STOPPED at step ..." line: write it down
 - [ ] At the first spot: does "tags seen" show RED AUDIENCE? If not, the camera can't see the cell from there (check `SHOOTER_DIRECTION_DEG` / camera angle)
 - [ ] Tip check: with the HIVE tipped by hand after the shot → "TIPPED", left alone → "not tipped"
-- [ ] Corner: does the intake (m0 only, arm UP) really pick up the pollen? Enough time (`PICKUP_WAIT_S`)?
+- [ ] Garden: does the intake (m0 only, arm UP) really pick up the pollen? Enough time (`PICKUP_WAIT_S`)?
 - [ ] Time: everything done within 30 s? (time line on the telemetry)
-- [ ] Blue (KÉK 1): the mirrored path
+- [ ] Blue (KÉK 1): the turned (point-symmetric) path
 - [ ] **Camera auto exposure** (Main + Main Auto, 2026-12-10): in INIT watch the DS Camera Stream: within 1-2 s the picture gets bright and not blue; telemetry "camera" brightness near 115. Point the camera at the lamps / window and away: it stays usable. Write down the "camera" line if it looks wrong
 - [ ] Main Auto at the first spot: "tags seen" shows RED AUDIENCE now; tip check says TIPPED / not tipped (not CAN'T TELL)
 - [ ] Camera warning: start Main with the camera unplugged → after ~6 s the top line says "!! CAMERA NOT WORKING ..."; with the camera working the line is not there
-- [ ] Software brightness curve: DS Camera Stream with a lamp / window in view stays bright enough; "camera" line: "after our curve" near 115, gamma < 1 when the camera is dark. Does the AprilTag finder see the tags now ("tags seen")?
+- [ ] (curve OFF since 12-10d) Camera stream colors normal again (not red); WB still OK. With a new webcam (C270): "camera" line shows exposure ms + gain, brightness near 115 even with a lamp in view

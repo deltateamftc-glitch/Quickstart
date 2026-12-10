@@ -79,7 +79,10 @@ public class CameraAutoExposure implements VisionProcessor {
     static final int SMALL_W = 80, SMALL_H = 60;
 
     // Software brightness curve (2026-12-10c). out = 255 x (in / 255) ^ gamma; gamma < 1 = brighter, > 1 = darker.
-    public static final boolean SOFTWARE_BRIGHTNESS_ON = true;
+    // SWITCHED OFF 2026-12-10d: on our webcam's very dark pictures it only lifted noise and turned everything RED
+    // (the dark parts hold almost no detail after the camera's own exposure + JPEG). Kept for later / other cameras.
+    // The real fix is a webcam whose exposure can be set (see the Vault note "Webcam").
+    public static final boolean SOFTWARE_BRIGHTNESS_ON = false;
     public static final double MIN_GAMMA = 0.3;          // the most it brightens (median 20 -> about 120)
     public static final double MAX_GAMMA = 1.6;          // the most it darkens
     public static final double GAMMA_SMOOTHING = 0.25;   // 0..1 per picture: how fast the curve follows the light

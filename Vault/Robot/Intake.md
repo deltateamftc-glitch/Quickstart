@@ -1,6 +1,6 @@
 ---
 tags: [robot, hardware, intake, untested]
-updated: 2026-12-07
+updated: 2026-12-10
 ---
 # Intake
 
@@ -18,7 +18,7 @@ flowchart LR
 |---|---|---|---|---|
 | 1st | `m0` | `M0_DIRECTION` = REVERSE | 0.7 (`INTAKE_POWER`) | 0.7 (`M0_SHOOT_POWER`) |
 | 2nd | `m3` | `M3_DIRECTION` = REVERSE (**a guess, check it**) | still | 0.7 (`M3_SHOOT_POWER`) |
-| 3rd | `m1` | `M1_DIRECTION` = REVERSE | still | 0.5 (`M1_SHOOT_POWER`) |
+| 3rd | `m1` | `M1_DIRECTION` = REVERSE | still | 0.7 (`M1_SHOOT_POWER`, was 0.5 until 2026-12-10) |
 
 - **Pickup**: **only stage 1** (`m0`) pulls balls in (since 2026-11-30). Stages 2 and 3 stay still, so balls don't go further yet.
 - **Shooting**: all three feed the balls into the shooter, steadily, until DPAD UP again. Each stage has its own power (table above).

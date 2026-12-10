@@ -1,6 +1,6 @@
 ---
 tags: [code, tuning]
-updated: 2026-12-08
+updated: 2026-12-10
 ---
 # Tuning Constants
 
@@ -12,7 +12,7 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | `INTAKE_POWER` | 0.7 | Pickup power (only `m0`, the 1st stage) |
 | `M0_SHOOT_POWER` | 0.7 | `m0` (1st stage) power while shooting (team-set 2026-12-07) |
 | `M3_SHOOT_POWER` | 0.7 | `m3` (2nd stage) power while shooting (team-set 2026-12-07) |
-| `M1_SHOOT_POWER` | 0.5 | `m1` (3rd stage) power while shooting (team-set 2026-12-07) |
+| `M1_SHOOT_POWER` | 0.7 | `m1` (3rd stage) power while shooting (0.5 until 2026-12-10, team: all three 0.7) |
 | `M0_DIRECTION` / `M3_DIRECTION` / `M1_DIRECTION` | REVERSE | Flip if a wheel pushes the wrong way (`M3` is a guess) |
 
 ## Shooter ([[Shooter]])
@@ -109,7 +109,7 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | `START_NAMES` / `START_X_CM` / `START_Y_CM` / `START_HEADING_DEG` | 4 positions | Start positions (LB / RB at INIT); assume an 18 in robot, **measure ours** |
 | `START_DEFAULT_INDEX` | 2 | PIROS 1 shown first |
 | `RED_DRIVER_FORWARD_DEG` / `BLUE_DRIVER_FORWARD_DEG` | 0 / 180 | "Away from the driver" on the field per alliance |
-| `SPOT_X_CM` / `SPOT_Y_CM` / `SPOT_AIM_DEG` | 4 spots | Shooting spots (one per HIVE cell), first guesses from the team's drawing: **measure** |
+| `SPOT_X_CM` / `SPOT_Y_CM` / `SPOT_AIM_DEG` | 4 spots | Shooting spots (one per HIVE cell); red audience (57, 81) / 38° since 2026-12-10 (team's drawing), the others point / mirror images: **measure** |
 | `SHOOTER_DIRECTION_DEG` | 0 | Which side the balls leave (0 = front / intake side, 180 = back): **check** |
 | `SHOOT_ARRIVE_CM` / `SHOOT_ARRIVE_DEG` | 2.0 / 1.5 | At the spot when this close / straight and still |
 | `PUSHED_CM` / `PUSHED_DEG` | 5.0 / 3.0 | Pushed this far while feeding = pause and drive back |

@@ -37,16 +37,32 @@ import java.util.Set;
 // MAIN AUTO (2026-12-10): our first autonomous (30 s). In experimental/ while we build and test it; once it works on
 // the robot it moves to Final/.
 //
-// WHAT IT DOES (the team's drawing of 2026-12-10, red side, start PIROS 1 = B1):
-//   1) Drives to the NEAREST shooting spot (red audience-side spot, A/B-1/2 tile corner) and shoots into the HIVE cell
-//      that starts tipped UP (FIRST_CELL: the audience-side cell C3).
+// TWO VERSIONS (2026-12-10h, the camera is not reliable):
+//   "Auto kamerával"     = this class (MainAuto), uses the camera for the tip check.
+//   "Auto kamera nélkül" = MainAutoNoCamera (the same code with useCamera() = false): the camera is not opened at all,
+//                          only the odometry is used.
+//
+// WHAT "Auto kamerával" DOES (the team's drawing of 2026-12-10, red side, start PIROS 1 = B1):
+//   1) Drives to the first shooting spot (red: (57, 81) cm, 38 deg, new spot since 2026-12-10h) and shoots into the
+//      HIVE cell that starts tipped UP (FIRST_CELL: red C3, blue D4).
 //   2) TIP CHECK with the camera: after the shot it watches that cell's AprilTag group. If it can't see the tags any
 //      more, the HIVE has tipped over (that cell went down, the other one is up now).
-//   3) Picks up the pollen in the A1 corner: drives into the corner with the intake first and waits a moment. Only the
-//      outermost intake stage at the front (m0) spins inward; the arm stays UP (it is only needed at the flower).
+//   3) Picks up the 4 pollen of our GARDEN. Game manual 10.3.1: they stand in a LINE along the audience wall, starting
+//      in the A1 corner (the red GARDEN tape, 58 cm long). So the robot does NOT go into the corner at 45 deg any more:
+//      it lines up with the row (intake toward the red wall, its side along the audience wall), drives slowly along
+//      the row into the corner, waits, and backs out the same way. Only m0 (the front intake stage) spins; arm UP.
 //   4) Shoots again: TIPPED = drives up along the red wall (the drawn line) to the far shooting spot and shoots into the
 //      far cell (C4), which is up now. NOT tipped = goes back to the first spot and shoots into the same cell again.
-//   For a BLUE start position everything is mirrored (left <-> right) automatically.
+//
+// WHAT "Auto kamera nélkül" DOES: 1) shoot, 3) garden pollen, then PARK: drives into our LOADING ZONE (game manual
+// 10.5.4: at least partly in it at the end of AUTO = 5 points, and LEAVE + PARK points count toward the SWARM ranking
+// point). Not touching the wall, so LEAVE (3 points) still counts. No second shot: without the camera we can't know
+// whether the HIVE has tipped. If time runs short (PARK_LATEST_START_S), it skips the rest and goes to park.
+//
+// BLUE: the field is POINT-symmetric (turned 180 deg around the middle, game manual Figure 10-2 / the Panels field):
+// the blue GARDEN is in the F6 corner along the rear wall, the blue LOADING ZONE on the blue wall near the audience,
+// and the blue cell that starts UP is D4 (far). So for a blue start everything is turned 180 deg (reflectForBlue),
+// not just mirrored left <-> right.
 //
 // It uses the same pieces as Main TeleOp:
 //   - INIT: the Pinpoint is reset + the gyro calibrated (ROBOT STILL!), LEFT / RIGHT BUMPER choose the start position
@@ -58,31 +74,47 @@ import java.util.Set;
 //
 // Safety (same idea as Main): a drive step that can't reach its target in time, a "RUNAWAY" (getting 30 cm farther from
 // the target than it has been) or lost odometry stops the whole auto, and the robot stands still.
-@Autonomous(name = "Main Auto", group = "Auto", preselectTeleOp = "Main TeleOp")
+@Autonomous(name = "Auto kamerával", group = "Auto", preselectTeleOp = "Main TeleOp")
 public class MainAuto extends LinearOpMode {
 
-    static final String CODE_VERSION = "MAIN AUTO 2026-12-10f: + software brightness curve";
+    static final String CODE_VERSION = "MAIN AUTO 2026-12-10h: camera / no camera versions, garden row pickup, park, new spot";
+
+    // true = "Auto kamerával" (tip check with the camera, second shot); MainAutoNoCamera returns false.
+    protected boolean useCamera() {
+        return true;
+    }
 
     // ---------------------------------------------------------------- the auto's own numbers (tune these)
-    static final int FIRST_CELL = 0;                // the cell that starts tipped UP: 0 = audience-side (C3 / D3), 1 = far (C4 / D4)
+    // Cells are counted in the RED view: 0 = the cell on our GARDEN's side (red C3 audience / blue D4 far), 1 = the
+    // other one (red C4 / blue D3). Cell 0 starts tipped UP for both alliances (point-symmetric field).
+    static final int FIRST_CELL = 0;
     static final double SHOOT_SECONDS = 4.0;        // feeding time per shot (Main: 5 s)
     static final double SHOOTER_SPEED_WAIT_S = 3.0; // a shot waits at most this long for "AT SPEED" (the soft start
                                                     // takes 3.5 s, the first shot comes ~2 s after START)
     static final double TIP_CHECK_DELAY_S = 0.5;    // after the shot: let the last ball land first...
     static final double TIP_CHECK_S = 1.0;          // ...then watch the cell's tags this long. Not seen at all = TIPPED.
     static final double PICKUP_WAIT_S = 1.0;        // stand in the corner this long (intake running)
-    static final double CORNER_PUSH_POWER = 0.3;    // top drive power for the last bit into the corner
-    static final double CORNER_PUSH_S = 1.5;        // push into the corner at most this long (then go on, no error)
 
-    // Corner pickup (red, A1 corner), cm / deg. Facing 225 deg = the intake (front) points into the corner.
-    // An 18 in robot turned 45 deg needs its center >= 32.3 cm from both walls; the target is a bit closer, so it
-    // pushes gently into the walls and stops there (CORNER_PUSH_S).
-    static final double CORNER_APPROACH_X = 55, CORNER_APPROACH_Y = 55;   // stop here first and finish turning
-    static final double CORNER_X = 30, CORNER_Y = 30;
-    static final double CORNER_HEADING = 225;
-    // On the way to the FAR spot: pass through this point (the drawn line along the red wall, away from the flower
-    // at the wall at ~Y 121 cm and the loading zone at the wall at ~Y 243-304 cm).
+    // GARDEN pickup (red, written for the A1 corner), cm / deg (2026-12-10h). The 4 pollen (7.1 cm balls) stand in a
+    // row touching the audience wall (Y = 0), from the A1 corner to ~X 58 cm (the GARDEN tape). The robot faces 180 deg
+    // (intake toward the red wall), its right side along the audience wall, and drives along the row into the corner.
+    // An 18 in (45.7 cm) robot: half = 22.9 cm, so GARDEN_ROW_Y 24 = its side ~1 cm from the audience wall.
+    // If the intake does not reach the balls next to the wall, lower GARDEN_ROW_Y a little (it may slide on the wall).
+    static final double GARDEN_HEADING = 180;
+    static final double GARDEN_APPROACH_X = 100, GARDEN_APPROACH_Y = 50;  // 1) turn here, above / past the row
+    static final double GARDEN_ROW_Y = 24;                                  // 2) down next to the wall, still past the row
+    static final double GARDEN_END_X = 20;           // 3) along the row: front at the red wall when X = 22.9 (pushes gently)
+    static final double GARDEN_SWEEP_POWER = 0.3;    // slow along the row, so m0 can pull each ball in
+    static final double GARDEN_SWEEP_S = 3.5;        // at most this long along the row (then go on, no error)
+    static final double GARDEN_BACK_X = 80, GARDEN_BACK_Y = 30;           // 4) back out the same way (pass-through)
+    // On the way to the FAR spot / to park: pass through this point (the drawn line along the red wall, away from the
+    // flower at the wall at ~Y 121 cm and the loading zone at the wall at ~Y 243-302 cm).
     static final double WALL_VIA_X = 52, WALL_VIA_Y = 166;
+    // PARK (no-camera version, 2026-12-10h): the red LOADING ZONE = 58.4 x 28 cm on the red wall, Y ~243-302 cm
+    // (game manual 9.3). At least partly inside at the end of AUTO = 5 points. Robot center 35 cm from the wall =
+    // 16 cm of the robot inside the zone, but its side 12 cm from the wall (touching the wall would lose LEAVE).
+    static final double PARK_X = 35, PARK_Y = 273, PARK_HEADING = 180;
+    static final double PARK_LATEST_START_S = 22.0;  // auto time: if still busy by then, skip the rest and go park
 
     // ---------------------------------------------------------------- copies of Main TeleOp's numbers
     // (Main's constants are not public, so they are copied here. If you change one in Main, change it here too.)
@@ -95,7 +127,7 @@ public class MainAuto extends LinearOpMode {
     static final double INTAKE_POWER = 0.7;     // m0 while collecting
     static final double M0_SHOOT_POWER = 0.7;   // feeding the shooter: all three stages
     static final double M3_SHOOT_POWER = 0.7;
-    static final double M1_SHOOT_POWER = 0.5;
+    static final double M1_SHOOT_POWER = 0.7;   // 0.5 until 2026-12-10 (team: all three 0.7)
     static final DcMotorSimple.Direction M0_DIRECTION = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction M3_DIRECTION = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction M1_DIRECTION = DcMotorSimple.Direction.REVERSE;
@@ -134,9 +166,10 @@ public class MainAuto extends LinearOpMode {
     // audience, 3 blue far). aim = the direction the balls must fly (field heading, deg).
     static final String[] SPOT_NAMES = {"red, audience cell (C3)", "red, far cell (C4)",
             "blue, audience cell (D3)", "blue, far cell (D4)"};
-    static final double[] SPOT_X_CM = {65, 65, 300.8, 300.8};
-    static final double[] SPOT_Y_CM = {68, 297.8, 68, 297.8};
-    static final double[] SPOT_AIM_DEG = {45, -45, 135, -135};
+    // 2026-12-10h: new spot from the team's drawing (red audience (57, 81) / 38 deg, was (65, 68) / 45 deg).
+    static final double[] SPOT_X_CM = {57, 57, 308.76, 308.76};
+    static final double[] SPOT_Y_CM = {81, 284.76, 81, 284.76};
+    static final double[] SPOT_AIM_DEG = {38, -38, 142, -142};
     // The AprilTag group under each cell (same index): the tip check watches these.
     static final String[] SPOT_TAG_GROUP = {"RED AUDIENCE", "RED SCORING", "BLUE AUDIENCE", "BLUE SCORING"};
     // Which way the balls leave the robot, from its FRONT (0 = over the front, 180 = over the back).
@@ -173,6 +206,7 @@ public class MainAuto extends LinearOpMode {
     }
 
     private final List<Step> path = new ArrayList<>();
+    private int parkStepIndex = -1;   // the first PARK step (no-camera version), -1 = none
 
     private Step add(Kind kind, String name) {
         Step s = new Step();
@@ -221,36 +255,59 @@ public class MainAuto extends LinearOpMode {
     // ================================================================ THE PATH (the team's drawing, 2026-12-10)
     // Field coordinates like Main's (cm, seen from the AUDIENCE): (0, 0) = corner of A1, X -> column F, Y -> row 6,
     // heading 0 = facing +X (toward the blue wall), 90 = away from the audience, + = counterclockwise. One tile = 60.96 cm.
-    // Written for RED; blue start positions get the mirror image automatically (mirrorForBlue).
+    // Written for RED; blue start positions get it turned 180 deg around the field's middle (reflectForBlue).
     // The shooting spots / cells are worked out while it runs (DRIVE_TO_SHOT), from SPOT_* and the tip check.
-    void buildPath() {
+    void buildPath(boolean camera) {
         path.clear();
-        // 1) nearest shooting spot, shoot into the cell that starts UP, then look whether the HIVE tipped
-        driveToShot(false, 5.0);
+        parkStepIndex = -1;
+        // 1) first shooting spot, shoot into the cell that starts UP, then (camera) look whether the HIVE tipped
+        driveToShot(false, 7.0);   // 7 s: from a blue audience start it is ~2.6 m to the blue D4 spot
         shoot(SHOOT_SECONDS);
-        tipCheck();
-        // 2) pollen in the A1 corner (on the floor): stop next to it, turn the intake toward the corner, push in gently,
-        //    wait. Only m0 (the front, outermost intake stage) spins inward; the arm stays UP (only needed at the flower).
+        if (camera) {
+            tipCheck();
+        }
+        // 2) the 4 pollen of our GARDEN, in a row along the audience wall from the A1 corner. Line up with the row
+        //    (intake toward the red wall), drive slowly along it into the corner, wait, back out the same way.
+        //    Only m0 (the front, outermost intake stage) spins inward; the arm stays UP (only needed at the flower).
         intake(true);
-        driveTo("corner: approach", CORNER_APPROACH_X, CORNER_APPROACH_Y, CORNER_HEADING, 3.0);
-        Step corner = driveTo("corner: into the pollen", CORNER_X, CORNER_Y, CORNER_HEADING, CORNER_PUSH_S);
-        corner.push = true;
-        corner.maxPower = CORNER_PUSH_POWER;
+        driveTo("garden: line up with the row", GARDEN_APPROACH_X, GARDEN_APPROACH_Y, GARDEN_HEADING, 3.0);
+        driveTo("garden: down next to the wall", GARDEN_APPROACH_X, GARDEN_ROW_Y, GARDEN_HEADING, 2.0);
+        Step sweep = driveTo("garden: along the row (pickup)", GARDEN_END_X, GARDEN_ROW_Y, GARDEN_HEADING, GARDEN_SWEEP_S);
+        sweep.push = true;
+        sweep.maxPower = GARDEN_SWEEP_POWER;
         waitFor(PICKUP_WAIT_S);
-        // 3) the next shot: the far spot (up along the red wall) if the HIVE tipped, else the first spot again
-        driveToShot(true, 7.0);
-        shoot(SHOOT_SECONDS);
+        Step back = driveTo("garden: back out", GARDEN_BACK_X, GARDEN_BACK_Y, GARDEN_HEADING, 3.0);
+        back.pass = true;
+        if (camera) {
+            // 3) the next shot: the far spot (up along the red wall) if the HIVE tipped, else the first spot again
+            driveToShot(true, 7.0);
+            shoot(SHOOT_SECONDS);
+        } else {
+            // 3) no camera = we can't know whether the HIVE tipped: PARK in our loading zone instead (5 points)
+            parkStepIndex = path.size();
+            Step via = driveTo("park: along the red wall", WALL_VIA_X, WALL_VIA_Y, PARK_HEADING, 4.0);
+            via.pass = true;
+            driveTo("park: in the loading zone", PARK_X, PARK_Y, PARK_HEADING, 4.0);
+        }
     }
 
-    // Blue = the red path mirrored across the field's middle line (X -> FIELD_CM - X, heading -> 180 - heading).
-    // (DRIVE_TO_SHOT is mirrored while it runs: it picks the blue spots.)
-    void mirrorForBlue() {
+    // Blue = the red path turned 180 deg around the field's middle (X -> FIELD_CM - X, Y -> FIELD_CM - Y,
+    // heading + 180): the field is point-symmetric (GARDEN, LOADING ZONE, the cell that starts UP).
+    // (DRIVE_TO_SHOT does the same while it runs: it picks the blue spots, see spotIndex.)
+    void reflectForBlue() {
         for (Step s : path) {
             if (s.kind == Kind.DRIVE) {
                 s.x = FIELD_CM - s.x;
-                s.heading = AngleUnit.normalizeDegrees(180 - s.heading);
+                s.y = FIELD_CM - s.y;
+                s.heading = AngleUnit.normalizeDegrees(s.heading + 180);
             }
         }
+    }
+
+    // SPOT_* index of a cell (counted in the red view, see FIRST_CELL): red 0 = C3 (index 0), red 1 = C4 (1);
+    // blue 0 = D4 (index 3), blue 1 = D3 (index 2).
+    static int spotIndex(boolean isRed, int cell) {
+        return isRed ? cell : 2 + (1 - cell);
     }
 
     @Override
@@ -305,29 +362,36 @@ public class MainAuto extends LinearOpMode {
         cameraL.setDirection(Servo.Direction.REVERSE);
         cameraR.setDirection(Servo.Direction.FORWARD);
 
-        // ---- camera: AprilTag finder for the tip check (on from START, when the camera goes UP)
-        AprilTagProcessor tagFinder = new AprilTagProcessor.Builder()
-                .setTagLibrary(AprilTagGameDatabase.getBioBuzzTagLibrary())
-                .setOutputUnits(DistanceUnit.CM, AngleUnit.DEGREES)
-                .setLensIntrinsics(TAG_LENS_FX, TAG_LENS_FY, CAMERA_WIDTH / 2.0, CAMERA_HEIGHT / 2.0)
-                .setDrawTagOutline(true)
-                .setDrawTagID(true)
-                .setDrawAxes(false)
-                .setSuppressCalibrationWarnings(true)
-                .build();
-        tagFinder.setDecimation(TAG_DECIMATION);
-        // Our own automatic exposure + white balance (teamcode/CameraAutoExposure): the webcam's own one made the
-        // picture far too dark, so the tip check never saw the tags. Measures only (added FIRST), corrects in update().
-        CameraAutoExposure cameraExposure = new CameraAutoExposure();
-        VisionPortal visionPortal = new VisionPortal.Builder()
-                .addProcessor(cameraExposure)
-                .addProcessor(tagFinder)
-                .setCameraResolution(new Size(CAMERA_WIDTH, CAMERA_HEIGHT))
-                .setStreamFormat(VisionPortal.StreamFormat.MJPEG)
-                .setCamera(hardwareMap.get(WebcamName.class, WEBCAM_NAME))
-                .enableLiveView(false)
-                .build();
-        visionPortal.setProcessorEnabled(tagFinder, false);
+        // ---- camera: AprilTag finder for the tip check (on from START, when the camera goes UP).
+        // "Auto kamera nélkül": the camera is not opened at all (all three stay null, every use checks for that).
+        final boolean camera = useCamera();
+        AprilTagProcessor tagFinder = null;
+        CameraAutoExposure cameraExposure = null;
+        VisionPortal visionPortal = null;
+        if (camera) {
+            tagFinder = new AprilTagProcessor.Builder()
+                    .setTagLibrary(AprilTagGameDatabase.getBioBuzzTagLibrary())
+                    .setOutputUnits(DistanceUnit.CM, AngleUnit.DEGREES)
+                    .setLensIntrinsics(TAG_LENS_FX, TAG_LENS_FY, CAMERA_WIDTH / 2.0, CAMERA_HEIGHT / 2.0)
+                    .setDrawTagOutline(true)
+                    .setDrawTagID(true)
+                    .setDrawAxes(false)
+                    .setSuppressCalibrationWarnings(true)
+                    .build();
+            tagFinder.setDecimation(TAG_DECIMATION);
+            // Our own automatic exposure + white balance (teamcode/CameraAutoExposure): the webcam's own one made the
+            // picture far too dark, so the tip check never saw the tags. Measures only (added FIRST), corrects in update().
+            cameraExposure = new CameraAutoExposure();
+            visionPortal = new VisionPortal.Builder()
+                    .addProcessor(cameraExposure)
+                    .addProcessor(tagFinder)
+                    .setCameraResolution(new Size(CAMERA_WIDTH, CAMERA_HEIGHT))
+                    .setStreamFormat(VisionPortal.StreamFormat.MJPEG)
+                    .setCamera(hardwareMap.get(WebcamName.class, WEBCAM_NAME))
+                    .enableLiveView(false)
+                    .build();
+            visionPortal.setProcessorEnabled(tagFinder, false);
+        }
 
         // ---- odometry (Pedro's Pinpoint localizer), full reset at INIT. THE ROBOT MUST STAND STILL.
         PedroOdometry odo = new PedroOdometry(this);
@@ -360,11 +424,13 @@ public class MainAuto extends LinearOpMode {
                 odo.setFieldPoseCm(this, START_X_CM[startIndex], START_Y_CM[startIndex], START_HEADING_DEG[startIndex]);
             }
             odo.update();
-            String cameraProblem = cameraExposure.problemText();   // camera not working: what to do (2026-12-10)
+            String cameraProblem = camera ? cameraExposure.problemText() : null;   // camera not working: what to do
             if (cameraProblem != null) {
                 telemetry.addLine(cameraProblem);
             }
             telemetry.addLine(CODE_VERSION);
+            telemetry.addLine(camera ? "AUTO KAMERÁVAL (tip check + second shot)"
+                    : "AUTO KAMERA NÉLKÜL (shot, garden pollen, park; camera not used)");
             telemetry.addLine("START POSITION (LB / RB = change):");
             telemetry.addLine(">> " + START_NAMES[startIndex] + " <<");
             telemetry.addLine("   Put the robot THERE, keep it still, TRIANGLE = recalibrate + reset to it.");
@@ -374,23 +440,27 @@ public class MainAuto extends LinearOpMode {
             if (!odo.found()) {
                 telemetry.addLine("!! NO PINPOINT in the DS config: the auto will not drive.");
             }
-            cameraExposure.update(visionPortal);   // already in INIT, so the picture is good by START
-            telemetry.addData("camera", cameraExposure.statusText());
+            if (camera) {
+                cameraExposure.update(visionPortal);   // already in INIT, so the picture is good by START
+                telemetry.addData("camera", cameraExposure.statusText());
+            }
             telemetry.update();
             odo.drawOnField(Double.NaN, 0, 0);
             sleep(50);
         }
         if (isStopRequested()) {
-            cameraExposure.restoreCameraAuto(visionPortal);
-            visionPortal.close();
+            if (camera) {
+                cameraExposure.restoreCameraAuto(visionPortal);
+                visionPortal.close();
+            }
             return;
         }
 
         // ---- START
         boolean isRed = START_IS_RED[startIndex];
-        buildPath();
+        buildPath(camera);
         if (!isRed) {
-            mirrorForBlue();
+            reflectForBlue();
         }
         ElapsedTime autoTimer = new ElapsedTime();
         ElapsedTime shooterTimer = new ElapsedTime();
@@ -403,8 +473,10 @@ public class MainAuto extends LinearOpMode {
         boolean shooterNoEncoder = false;
 
         setServoPair(armL, armR, ARM_UP, ARM_SL_OFFSET);
-        setServoPair(cameraL, cameraR, CAMERA_UP, CAMERA_S2L_OFFSET);   // camera UP: the tip check needs the tags
-        visionPortal.setProcessorEnabled(tagFinder, true);
+        if (camera) {
+            setServoPair(cameraL, cameraR, CAMERA_UP, CAMERA_S2L_OFFSET);   // camera UP: the tip check needs the tags
+            visionPortal.setProcessorEnabled(tagFinder, true);
+        }
         boolean intakeOn = true;
 
         GoToPose controller = MainTeleOp.makeHomeController();   // Main's tuned go-home gains
@@ -421,7 +493,7 @@ public class MainAuto extends LinearOpMode {
         boolean shootFeeding = false;
         long lastFeedNanos = System.nanoTime();
         // Shooting cell + tip check.
-        int shotCell = FIRST_CELL;           // 0 = audience-side cell, 1 = far cell
+        int shotCell = FIRST_CELL;           // in the red view: 0 = the cell on our garden's side, 1 = the other (spotIndex)
         boolean tipped = false;
         boolean tipChecked = false;
         boolean tagSeenBeforeShot = false;   // the cell's tags were seen while driving there / shooting
@@ -436,7 +508,7 @@ public class MainAuto extends LinearOpMode {
             }
             odo.update();
             boolean odometryOk = odo.ok();
-            Set<String> groupsSeen = tagGroupsSeen(tagFinder);
+            Set<String> groupsSeen = camera ? tagGroupsSeen(tagFinder) : new HashSet<String>();
 
             // ------------------------------------------------ shooter speed controller (Main's, soft start + aggressive)
             long shooterNow = System.nanoTime();
@@ -478,10 +550,17 @@ public class MainAuto extends LinearOpMode {
             }
 
             // ------------------------------------------------ the path, step by step
-            int spot = (isRed ? 0 : 2) + shotCell;   // the current shooting spot / cell (SPOT_* index)
+            int spot = spotIndex(isRed, shotCell);   // the current shooting spot / cell (SPOT_* index)
             double forward = 0, right = 0, clockwise = 0;
             boolean feeding = false;
             boolean drivingNow = false;
+            // Running out of time (no-camera version): skip what is left and go park, so the 5 points are not lost.
+            if (!finished && parkStepIndex >= 0 && stepIndex < parkStepIndex
+                    && autoTimer.seconds() > PARK_LATEST_START_S) {
+                stepIndex = parkStepIndex;
+                stepStarted = false;
+                holdActive = false;
+            }
             Step step = (!finished && stepIndex < path.size()) ? path.get(stepIndex) : null;
             if (step == null && !finished) {
                 finished = true;
@@ -508,12 +587,13 @@ public class MainAuto extends LinearOpMode {
                         tipped = false;
                         tipChecked = false;
                         tagSeenBeforeShot = false;
-                        spot = (isRed ? 0 : 2) + shotCell;
+                        spot = spotIndex(isRed, shotCell);
                         targetX = SPOT_X_CM[spot];
                         targetY = SPOT_Y_CM[spot];
                         targetHeading = AngleUnit.normalizeDegrees(SPOT_AIM_DEG[spot] - SHOOTER_DIRECTION_DEG);
                         // Going to the far spot from below: along the red (blue) wall, through WALL_VIA (the drawing).
-                        viaPhase = shotCell == 1 && odo.yCm < WALL_VIA_Y;
+                        // (Y in the red view: blue is turned 180 deg, so its "below" is FIELD_CM - Y.)
+                        viaPhase = shotCell == 1 && (isRed ? odo.yCm : FIELD_CM - odo.yCm) < WALL_VIA_Y;
                     }
                 }
                 boolean stepDone = false;
@@ -529,7 +609,7 @@ public class MainAuto extends LinearOpMode {
                         double gx = targetX, gy = targetY, gh = targetHeading;
                         if (step.kind == Kind.DRIVE_TO_SHOT && viaPhase) {
                             gx = isRed ? WALL_VIA_X : FIELD_CM - WALL_VIA_X;
-                            gy = WALL_VIA_Y;
+                            gy = isRed ? WALL_VIA_Y : FIELD_CM - WALL_VIA_Y;
                         }
                         controller.driveMax = step.maxPower > 0 ? step.maxPower : MainTeleOp.HOME_DRIVE_MAX;
                         controller.doneCm = ARRIVE_CM;
@@ -659,11 +739,12 @@ public class MainAuto extends LinearOpMode {
             drive(frontLeft, frontRight, rearLeft, rearRight, forward, right, clockwise);
 
             // ------------------------------------------------ telemetry
-            String cameraProblem = cameraExposure.problemText();   // camera not working: what to do (2026-12-10)
+            String cameraProblem = camera ? cameraExposure.problemText() : null;   // camera not working: what to do
             if (cameraProblem != null) {
                 telemetry.addLine(cameraProblem);
             }
             telemetry.addLine(CODE_VERSION);
+            telemetry.addLine(camera ? "AUTO KAMERÁVAL" : "AUTO KAMERA NÉLKÜL");
             telemetry.addData("time", String.format("%.1f s", autoTimer.seconds()));
             telemetry.addData("start", START_NAMES[startIndex]);
             if (step != null && !finished) {
@@ -678,10 +759,12 @@ public class MainAuto extends LinearOpMode {
             } else {
                 telemetry.addData("auto", status);
             }
-            telemetry.addData("tip check", tipNote);
-            telemetry.addData("tags seen", groupsSeen.isEmpty() ? "none" : String.join(", ", groupsSeen));
-            cameraExposure.update(visionPortal);
-            telemetry.addData("camera", cameraExposure.statusText());
+            if (camera) {
+                telemetry.addData("tip check", tipNote);
+                telemetry.addData("tags seen", groupsSeen.isEmpty() ? "none" : String.join(", ", groupsSeen));
+                cameraExposure.update(visionPortal);
+                telemetry.addData("camera", cameraExposure.statusText());
+            }
             telemetry.addData("shooter", String.format("%.0f rpm (target %.0f) %s%s", shooterRpm, SHOOTER_RPM,
                     shooterAtSpeed ? "AT SPEED" : "spinning up", shooterNoEncoder ? " (NO ENCODER! plain power)" : ""));
             telemetry.addData("field pos (Pedro)", String.format("X %.1f cm  Y %.1f cm  heading %.1f deg  [%s]",
@@ -694,8 +777,10 @@ public class MainAuto extends LinearOpMode {
             }
         }
 
-        cameraExposure.restoreCameraAuto(visionPortal);   // the next OpMode gets the camera's own automatic back
-        visionPortal.close();
+        if (camera) {
+            cameraExposure.restoreCameraAuto(visionPortal);   // the next OpMode gets the camera's own automatic back
+            visionPortal.close();
+        }
     }
 
     // The names of the AprilTag groups the camera sees now ("RED AUDIENCE", ...). With the BioBuzz library the SDK

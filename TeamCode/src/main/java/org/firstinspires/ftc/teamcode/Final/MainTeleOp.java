@@ -75,7 +75,7 @@ public class MainTeleOp extends LinearOpMode {
     // Shown at the top of the Driver Station telemetry, so you can see which version is really on the robot.
     // Change it whenever you change this file (date + a few words about what is new).
     // (The line itself is commented out in the telemetry for now, "TELEMETRY_OFF".)
-    static final String CODE_VERSION = "UPDATED VERSION 2026-12-10c: software brightness curve (camera exposure cannot be set)";
+    static final String CODE_VERSION = "UPDATED VERSION 2026-12-10e: all 3 intake stages 0.7 when shooting, new red shooting spot (57, 81) / 38 deg";
 
     // ---------------------------------------------------------------- driving
     static final Rev9AxisImuOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =
@@ -171,7 +171,7 @@ public class MainTeleOp extends LinearOpMode {
     static final double INTAKE_POWER = 0.7;              // m0 only during pickup, forward (+) = pulling balls in
     static final double M0_SHOOT_POWER = 0.7;            // m0 (1st stage) during shooting (steady, inward; since 2026-12-07)
     static final double M3_SHOOT_POWER = 0.7;            // m3 (2nd stage) during shooting (since 2026-12-07)
-    static final double M1_SHOOT_POWER = 0.5;            // m1 (3rd stage) during shooting
+    static final double M1_SHOOT_POWER = 0.7;            // m1 (3rd stage) during shooting (0.5 until 2026-12-10, team: all three 0.7)
     static final boolean INTAKE_ON_AT_START = true;      // the pickup (m0) spins from START (2026-12-07j)
     static final double SHOOT_SECONDS = 5.0;             // how long one shooting sequence feeds the balls
     // If a wheel spins the wrong way, flip its direction here (FORWARD <-> REVERSE). Nothing else needs to change.
@@ -359,9 +359,12 @@ public class MainTeleOp extends LinearOpMode {
     static final String[] SPOT_NAMES = {"red, audience cell (C3)", "red, far cell (C4)",
             "blue, audience cell (D3)", "blue, far cell (D4)"};
     static final boolean[] SPOT_IS_RED = {true, true, false, false};
-    static final double[] SPOT_X_CM = {65, 65, 300.8, 300.8};
-    static final double[] SPOT_Y_CM = {68, 297.8, 68, 297.8};
-    static final double[] SPOT_AIM_DEG = {45, -45, 135, -135};
+    // 2026-12-10e: new spot from the team's drawing on the Panels field view: red audience (57, 81) aiming 38 deg (was
+    // (65, 68) / 45 deg: a bit closer to the red wall and farther from the audience wall, flatter angle into C3). The
+    // field is point-symmetric (180 deg turn around the middle): red audience <-> blue far, red far <-> blue audience.
+    static final double[] SPOT_X_CM = {57, 57, 308.76, 308.76};
+    static final double[] SPOT_Y_CM = {81, 284.76, 81, 284.76};
+    static final double[] SPOT_AIM_DEG = {38, -38, 142, -142};
     // Which way the balls leave the robot, measured from the robot's FRONT (intake side): 0 = over the front,
     // 180 = over the back. The robot turns to (aim - this). CHECK IT on the robot.
     // (2026-12-08: the CAD odometry top view v10 says "HÁTUL (shooter)" = the shooter is at the BACK. If the balls

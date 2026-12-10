@@ -42,3 +42,15 @@ The robot log (the SDK writes every camera setting call into it) showed: for our
 - Telemetry "camera": `brightness from camera X -> after our curve Y (target 115, gamma G)`. Gamma < 1 = brightening (0.3 = the most), 1 = no change.
 - Limit: lifting a very dark picture lifts its noise too. A webcam that allows exposure control (e.g. **Logitech C270 / C920**) gives a cleaner, sharper picture; `CameraAutoExposure` then uses its exposure by itself, nothing to change in the code.
 - For debugging: every 2 s the status goes to the robot log (`adb logcat`, tag `CameraAutoExposure`).
+
+## What our webcam can really do (USB descriptor, read from the robot 2026-12-10)
+`adb exec-out cat /sys/bus/usb/devices/1-1/descriptors`, the UVC "Camera Terminal" and "Processing Unit" control bits:
+- **Camera part:** only zoom and pan / tilt. **No exposure time and no auto-exposure mode at all**: the camera simply doesn't offer them, so no code (ours or the SDK's) can set its exposure.
+- **Picture processing part:** brightness, contrast, hue, saturation, sharpness, gamma, white balance (+ auto), backlight compensation, gain, power line frequency. The FTC SDK only gives us **white balance and gain** of these (no brightness / gamma / backlight compensation).
+- Two vendor "extension units" (secret, maker-specific commands).
+
+**Software brightness curve switched OFF (2026-12-10d):** on this camera's very dark pictures it only lifted noise and turned the dark parts RED (there is almost no detail left in them after the camera's exposure and the JPEG compression). The white balance control stays (it works).
+
+**Rewriting the camera's firmware?** Not realistic: no-name maker, unknown chip, no firmware or tools, a mistake can kill the camera for good, and the exposure is done inside the chip anyway. Changing a COTS camera's firmware may also be a rules question.
+
+**The real fix: a webcam whose exposure can be set**, e.g. **Logitech C270** (the usual FTC camera; the SDK's own AprilTag exposure example is written for it) or C920. `CameraAutoExposure` then controls its exposure + gain by itself (nothing to change in the code). With it, a short exposure (a few ms) + more gain gives sharp AprilTags even while the robot moves.
