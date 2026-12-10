@@ -8,6 +8,10 @@ import org.firstinspires.ftc.robotcore.external.hardware.camera.controls.WhiteBa
 import org.firstinspires.ftc.robotcore.internal.camera.calibration.CameraCalibration;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.VisionProcessor;
+import com.qualcomm.robotcore.util.RobotLog;
+
+import org.opencv.core.Core;
+import org.opencv.core.CvType;
 import org.opencv.core.Mat;
 import org.opencv.core.Size;
 import org.opencv.imgproc.Imgproc;
@@ -28,13 +32,23 @@ import java.util.concurrent.TimeUnit;
 //   (up to MAX_EXPOSURE_MS, longer would blur the picture while the robot moves), then more gain (amplification).
 //   Too bright: first less gain, then a shorter exposure. Small steps, and always one picture taken with the new
 //   setting is measured before the next step, so it doesn't swing.
+//   !! OUR WEBCAM CAN'T DO THIS (found in the robot log 2026-12-10b): the SDK reports NO exposure mode and
+//   isExposureSupported() = false for it ("LSK Meeting Eye", no-name). Its own automatic always decides, and it darkens
+//   the whole picture when a lamp / window is in view. So, in addition:
+// SOFTWARE BRIGHTNESS (2026-12-10c), works with ANY camera: every picture gets a brightness curve ("gamma") that moves
+//   its median to TARGET_BRIGHTNESS, BEFORE the AprilTag finder and the DS Camera Stream see it. A curve, not a plain
+//   multiplication: dark parts are lifted a lot, bright parts (the lamp, the window) only a little, so they don't
+//   turn into one white blob. The curve follows the light smoothly (GAMMA_SMOOTHING). With a camera whose exposure
+//   CAN be set, the camera part does most of the work and the curve stays near 1 (no change).
+//   Limit: lifting a very dark picture also lifts its noise; a camera with real exposure control (e.g. Logitech
+//   C270 / C920) gives a cleaner picture. This class then uses its exposure by itself.
 // WHITE BALANCE: it looks only at the GRAYISH pixels (floor tiles, walls, metal; colored things like the red / blue
 //   HIVE and the yellow balls are left out) and compares their blue with their red. Gray things should have equal
 //   red and blue. Too blue = raise the camera's white balance temperature (kelvin), too red / yellow = lower it.
 //
 // Use (see Main TeleOp / Main Auto):
-//   1) Add it to the VisionPortal FIRST: .addProcessor(cameraExposure).addProcessor(tagFinder). It only measures,
-//      it never changes the picture.
+//   1) Add it to the VisionPortal FIRST: .addProcessor(cameraExposure).addProcessor(tagFinder). It measures the
+//      picture as it comes from the camera, then brightens it in place, so the processors after it get the good one.
 //   2) Call update(visionPortal) once per loop (also during INIT, so the picture is good by START). It does nothing
 //      until the camera streams, and changes the camera at most every ADJUST_PERIOD_S.
 //   3) Before visionPortal.close(): restoreCameraAuto(visionPortal), so the next OpMode gets the camera's own
@@ -64,6 +78,14 @@ public class CameraAutoExposure implements VisionProcessor {
     // Measured on a small copy of the picture (fast: 80 x 60 = 4800 pixels).
     static final int SMALL_W = 80, SMALL_H = 60;
 
+    // Software brightness curve (2026-12-10c). out = 255 x (in / 255) ^ gamma; gamma < 1 = brighter, > 1 = darker.
+    public static final boolean SOFTWARE_BRIGHTNESS_ON = true;
+    public static final double MIN_GAMMA = 0.3;          // the most it brightens (median 20 -> about 120)
+    public static final double MAX_GAMMA = 1.6;          // the most it darkens
+    public static final double GAMMA_SMOOTHING = 0.25;   // 0..1 per picture: how fast the curve follows the light
+    public static final double GAMMA_DEADBAND = 0.05;    // curve within 5 % of 1: leave the picture as it is
+    public static final double LOG_PERIOD_S = 2.0;       // a status line in the robot log this often (for debugging)
+
     // ---------------------------------------------------------------- measurement (camera thread)
     private final Mat small = new Mat();
     private byte[] pixels;
@@ -72,6 +94,10 @@ public class CameraAutoExposure implements VisionProcessor {
     private volatile double medianBrightness = -1;   // -1 = no picture yet
     private volatile double blueOverRed = 1;         // of the grayish pixels
     private volatile double grayishShare = 0;
+    private volatile double gamma = 1.0;                 // the software brightness curve now in use
+    private final Mat lut = new Mat(1, 256, CvType.CV_8UC1);
+    private final byte[] lutBytes = new byte[256];
+    private double lutGamma = Double.NaN;                // the gamma the lut was last built for
 
     // ---------------------------------------------------------------- control (OpMode thread)
     private boolean setUp = false;
@@ -85,6 +111,7 @@ public class CameraAutoExposure implements VisionProcessor {
     private int kelvin, minKelvin, maxKelvin;
     private int frameAtChange = -100;
     private long lastAdjustNanos = 0;
+    private long lastLogNanos = 0;
     private String note = "waiting for the camera";
 
     // ---------------------------------------------------------------- CAMERA NOT WORKING warning (2026-12-10)
@@ -156,8 +183,32 @@ public class CameraAutoExposure implements VisionProcessor {
         } else if (midN > 0) {
             blueOverRed = (midB + 1.0) / (midR + 1.0);   // almost nothing grayish: the whole picture ("gray world")
         }
+        if (SOFTWARE_BRIGHTNESS_ON) {
+            applyBrightnessCurve(frame, median);
+        }
         frameCount++;
         return null;
+    }
+
+    // The software brightness curve: the gamma that moves this picture's median to the target, smoothed over
+    // pictures, applied to every pixel (all colors the same way, so the colors stay) with a lookup table (fast).
+    private void applyBrightnessCurve(Mat frame, int median) {
+        double m = Math.max(2, Math.min(253, median)) / 255.0;
+        double wanted = Math.log(TARGET_BRIGHTNESS / 255.0) / Math.log(m);
+        wanted = Math.max(MIN_GAMMA, Math.min(MAX_GAMMA, wanted));
+        double g = gamma + GAMMA_SMOOTHING * (wanted - gamma);
+        gamma = g;
+        if (Math.abs(g - 1) < GAMMA_DEADBAND) {
+            return;   // close enough: the picture stays untouched
+        }
+        if (Double.isNaN(lutGamma) || Math.abs(g - lutGamma) > 0.005) {
+            for (int v = 0; v < 256; v++) {
+                lutBytes[v] = (byte) Math.round(255 * Math.pow(v / 255.0, g));
+            }
+            lut.put(0, 0, lutBytes);
+            lutGamma = g;
+        }
+        Core.LUT(frame, lut, frame);   // the alpha channel (255) stays 255
     }
 
     @Override
@@ -186,6 +237,12 @@ public class CameraAutoExposure implements VisionProcessor {
             return;
         }
         long now = System.nanoTime();
+        if ((now - lastLogNanos) / 1e9 >= LOG_PERIOD_S) {
+            // In the robot log (adb logcat, tag CameraAutoExposure), so Claude can see what happened after a test.
+            lastLogNanos = now;
+            RobotLog.dd("CameraAutoExposure", statusText() + String.format(" | frames %d, grayish %.0f%%",
+                    frameCount, grayishShare * 100));
+        }
         if ((now - lastAdjustNanos) / 1e9 < ADJUST_PERIOD_S || frameCount < frameAtChange + FRAMES_AFTER_CHANGE
                 || medianBrightness < 0) {
             return;   // too soon, or no picture taken with the last setting yet
@@ -226,7 +283,7 @@ public class CameraAutoExposure implements VisionProcessor {
                 gain = null;
             }
         } else {
-            n.append("exposure: camera's own auto (no manual mode). ");
+            n.append("exposure: this camera can't be set (its own auto), our curve corrects it. ");
         }
         whiteBalance = portal.getCameraControl(WhiteBalanceControl.class);
         if (WHITE_BALANCE_ON && whiteBalance != null && whiteBalance.getMaxWhiteBalanceTemperature() > whiteBalance.getMinWhiteBalanceTemperature()
@@ -366,7 +423,11 @@ public class CameraAutoExposure implements VisionProcessor {
             return note;
         }
         StringBuilder s = new StringBuilder();
-        s.append(String.format("brightness %.0f (target %.0f)", medianBrightness, TARGET_BRIGHTNESS));
+        double g = gamma;
+        double after = medianBrightness < 0 ? -1
+                : 255 * Math.pow(Math.max(0, medianBrightness) / 255.0, Math.abs(g - 1) < GAMMA_DEADBAND ? 1 : g);
+        s.append(String.format("brightness from camera %.0f -> after our curve %.0f (target %.0f, gamma %.2f)",
+                medianBrightness, after, TARGET_BRIGHTNESS, g));
         if (manualExposure) {
             s.append(String.format(", exposure %.1f ms", exposureUs / 1000.0));
             if (gain != null) {

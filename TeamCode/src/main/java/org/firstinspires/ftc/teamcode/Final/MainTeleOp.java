@@ -75,7 +75,7 @@ public class MainTeleOp extends LinearOpMode {
     // Shown at the top of the Driver Station telemetry, so you can see which version is really on the robot.
     // Change it whenever you change this file (date + a few words about what is new).
     // (The line itself is commented out in the telemetry for now, "TELEMETRY_OFF".)
-    static final String CODE_VERSION = "UPDATED VERSION 2026-12-10b: camera auto exposure + camera not working warning";
+    static final String CODE_VERSION = "UPDATED VERSION 2026-12-10c: software brightness curve (camera exposure cannot be set)";
 
     // ---------------------------------------------------------------- driving
     static final Rev9AxisImuOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =

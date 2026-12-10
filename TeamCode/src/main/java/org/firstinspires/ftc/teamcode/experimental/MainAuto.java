@@ -61,7 +61,7 @@ import java.util.Set;
 @Autonomous(name = "Main Auto", group = "Auto", preselectTeleOp = "Main TeleOp")
 public class MainAuto extends LinearOpMode {
 
-    static final String CODE_VERSION = "MAIN AUTO 2026-12-10e: + camera not working warning";
+    static final String CODE_VERSION = "MAIN AUTO 2026-12-10f: + software brightness curve";
 
     // ---------------------------------------------------------------- the auto's own numbers (tune these)
     static final int FIRST_CELL = 0;                // the cell that starts tipped UP: 0 = audience-side (C3 / D3), 1 = far (C4 / D4)

@@ -34,3 +34,11 @@ Read from the Control Hub's kernel log (`adb shell dmesg`):
 - [[Main TeleOp]] and [[Main Auto]] show **"!! CAMERA NOT WORKING ..."** at the top of the telemetry when the camera doesn't stream 6 s after INIT, or stops sending pictures for 2 s, with the fix (main switch off 10 s, on).
 - Don't deploy code while an OpMode has the camera open (the app is killed mid-stream).
 - If it keeps happening after power cycles: try another cable, and consider a well-known webcam (e.g. Logitech C270 / C920).
+
+## Our webcam can't set its exposure (2026-12-10, later)
+The robot log (the SDK writes every camera setting call into it) showed: for our webcam **every exposure mode is "not supported" and `isExposureSupported` is false**. White balance (2400-7100 K) and gain (0-15) do work. So the exposure part above never ran: the camera's own automatic always decides, and a lamp / window in view still darkened the whole picture.
+
+**Fix (works with any camera):** a **software brightness curve** ("gamma") on every picture, before the AprilTag finder and the DS Camera Stream get it. It moves the picture's median brightness to 115: dark parts are lifted a lot, bright parts (lamp, window) only a little, so they don't become one white blob. It follows the light smoothly from picture to picture.
+- Telemetry "camera": `brightness from camera X -> after our curve Y (target 115, gamma G)`. Gamma < 1 = brightening (0.3 = the most), 1 = no change.
+- Limit: lifting a very dark picture lifts its noise too. A webcam that allows exposure control (e.g. **Logitech C270 / C920**) gives a cleaner, sharper picture; `CameraAutoExposure` then uses its exposure by itself, nothing to change in the code.
+- For debugging: every 2 s the status goes to the robot log (`adb logcat`, tag `CameraAutoExposure`).
