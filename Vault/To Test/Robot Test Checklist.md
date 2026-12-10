@@ -101,3 +101,12 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] Main telemetry "loop": write down the loops per second with the camera DOWN and UP (for comparing later)
 - [ ] **[[Go Home Tuner]]**: CIRCLE / SQUARE a few times, tune DRIVE KS → KP → KD, then TURN (test heading 90); copy the good numbers into Main's `HOME_*`
 - [ ] Find the best shooting spot: note the RED SCORING distance / bearing / tag yaw there and give them to Claude
+
+## Autonomous: [[Main Auto]] (since 2026-12-10)
+- [ ] DS: Autonomous list → "Main Auto", INIT, LB / RB = PIROS 1, robot at B1 facing away from the audience; telemetry shows the start, field pos and gyro OK
+- [ ] First on a free floor, robot can roll: watch it drive to the first spot, shoot, go to the corner, then the second spot. Any "STOPPED at step ..." line: write it down
+- [ ] At the first spot: does "tags seen" show RED AUDIENCE? If not, the camera can't see the cell from there (check `SHOOTER_DIRECTION_DEG` / camera angle)
+- [ ] Tip check: with the HIVE tipped by hand after the shot → "TIPPED", left alone → "not tipped"
+- [ ] Corner: does the intake (m0 only, arm UP) really pick up the pollen? Enough time (`PICKUP_WAIT_S`)?
+- [ ] Time: everything done within 30 s? (time line on the telemetry)
+- [ ] Blue (KÉK 1): the mirrored path

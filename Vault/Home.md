@@ -1,6 +1,6 @@
 ---
 tags: [home]
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 # deltateamftc Robot Vault
 
@@ -20,6 +20,7 @@ New here? Read [[Use This Vault]] first.
 - [[Main TeleOp]]: **the competition OpMode**
 - [[Secondary TeleOp]]: full copy of Main from 2026-12-07 (with the ball grab, full telemetry)
 - [[Test TeleOp]]: the test bench, new ideas go here first
+- [[Main Auto]]: **our autonomous** (30 s, untested): shoot, tip check, corner pollen, shoot again
 - [[Ball Detect TeleOp]] · [[Odometry Test]] · [[Pinpoint Calibration]] · [[Go Home Tuner]] · [[Small Test OpModes]]
 
 ## Features
@@ -32,7 +33,7 @@ New here? Read [[Use This Vault]] first.
 - [[Code Structure]]: where things are and the rules
 - [[Tuning Constants]]: the numbers you'll want to change
 - Helpers: [[PIDController]] · [[WhiteBalanceProcessor]] · [[ColorSampler]]
-- [[Pedro Pathing]]: autonomous, not set up yet
+- [[Pedro Pathing]]: its localizer is our odometry; its path follower is not set up yet ([[Main Auto]] drives with `GoToPose`)
 
 ## How to…
 - [[Deploy to the Robot]]

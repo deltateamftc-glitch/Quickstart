@@ -31,7 +31,7 @@ DS config type: **"Servo"**.
 
 ## In Main TeleOp (since 2026-11-27, untested)
 - **CROSS** switches the arm: **UP** = `ARM_UP` 0.4 (rest position, at START) ↔ **DOWN** = `ARM_DOWN` 0.08 (leaned down; team-set, first 0 on 2026-11-30).
-- **Arm DOWN = intake (2026-12-07):** while the arm is DOWN, the [[Intake]] (`m0`) spins by itself at 0.7 (`ARM_DOWN_INTAKE_POWER`). Arm UP = back to what DPAD DOWN had set. Shooting always wins. The arm is used for balls and for collecting pollen from the flower.
+- **Arm DOWN = intake (2026-12-07):** while the arm is DOWN, the [[Intake]] (`m0`) spins by itself at 0.7 (`ARM_DOWN_INTAKE_POWER`). Arm UP = back to what DPAD DOWN had set. Shooting always wins. The arm is used for balls and for collecting pollen from the flower. **From the floor it is not needed** (team, 2026-12-10): there only `m0`, the outermost intake stage at the front, spins inward and the arm stays UP (see [[Main Auto]]'s corner pickup).
 - Both servos always move together (sR = the number, sL = the number + 0.03). Tune `ARM_DOWN` if DOWN is too far or not far enough.
 - **2026-11-30:** first UP was 0.07 and DOWN 0.557, but DOWN went the wrong way. After measuring in Servo Test the team set UP 0.4, DOWN 0 (DOWN = lower numbers).
 
