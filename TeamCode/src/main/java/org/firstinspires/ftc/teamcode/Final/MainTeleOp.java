@@ -14,6 +14,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Gamepad;
+import com.qualcomm.robotcore.util.RobotLog;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
@@ -45,13 +46,14 @@ import java.util.List;
 //      TRIANGLE switches the right stick between NORMAL turning (left / right = turn) and POINT turning
 //      (the robot turns to face the way the right stick points, seen from the driver).
 //      RIGHT BUMPER = SPEED 2 (full power), LEFT BUMPER = precise (sticks give at most half power). (2026-12-07)
-//   2) Intake (three stages: m0 = 1st, m3 = 2nd, m1 = 3rd). The 1st stage (m0) spins all the time from START
-//      (DPAD DOWN switches it off / on again).
+//   2) Intake (three stages: m0 = 1st, m3 = 2nd, m1 = 3rd). The 1st stage (m0) spins all the time from START.
+//      HOLD DPAD DOWN = FLUSH: all three stages spin BACKWARDS at full power (unjam); let go = back to normal
+//      (2026-12-11; DPAD DOWN no longer switches the pickup off).
 //      AUTOMATIC SHOOTING (2026-12-07): RIGHT TRIGGER = the robot drives to the nearest shooting spot of our alliance,
 //      turns to the shooting angle and feeds the balls for SHOOT_SECONDS (5 s), then goes back to collecting by
 //      itself. While it stands there, the AprilTags give a position fix that is SAVED for the next shot. Pushed away (> 5 cm or > 3 deg) = feeding pauses, it drives back,
-//      then finishes. LEFT TRIGGER cancels it any time. DPAD UP = the same 5 s feeding right where the robot is
-//      (backup if the odometry is broken).
+//      then finishes. LEFT TRIGGER cancels it any time. DPAD UP = feeding right where the robot is, ON until DPAD UP
+//      is pressed again (since 2026-12-11; was 5 s) (backup if the odometry is broken).
 //   3) Shooter (one motor, m2) holds a constant speed from START until the end of the match: a soft start (3.5 s),
 //      then very aggressive (full power when more than 100 rpm too slow). The other motors get their power at once
 //      (the +0.1 per loop power ramp was removed on 2026-12-08: it made driving laggy).
@@ -75,7 +77,7 @@ public class MainTeleOp extends LinearOpMode {
     // Shown at the top of the Driver Station telemetry, so you can see which version is really on the robot.
     // Change it whenever you change this file (date + a few words about what is new).
     // (The line itself is commented out in the telemetry for now, "TELEMETRY_OFF".)
-    static final String CODE_VERSION = "UPDATED VERSION 2026-12-10e: all 3 intake stages 0.7 when shooting, new red shooting spot (57, 81) / 38 deg";
+    static final String CODE_VERSION = "UPDATED VERSION 2026-12-11: DPAD UP feed on/off, DPAD DOWN hold = flush, OPTIONS fixed, shooter encoder check fixed (position hold removed)";
 
     // ---------------------------------------------------------------- driving
     static final Rev9AxisImuOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =
@@ -152,8 +154,9 @@ public class MainTeleOp extends LinearOpMode {
     static final double CAMERA_S2L_OFFSET = 0.03;   // s2L position = s2R position + this
     static final double CAMERA_DOWN = 0.0;          // rest position (s2R's number; s2L gets + CAMERA_S2L_OFFSET)
     // tilted up (s2R's number; s2L gets + CAMERA_S2L_OFFSET). History: 0.4 tilted too far up, 0.24 not far enough;
-    // since 2026-12-07 (later) 0.30, between the two and a bit closer to 0.24.
-    static final double CAMERA_UP = 0.30;
+    // since 2026-12-07 (later) 0.30, between the two and a bit closer to 0.24. 2026-12-11 (new BRIO camera): 0.30
+    // looked too far up, a bit lower: 0.27 (lower number = more down).
+    static final double CAMERA_UP = 0.27;
     static final boolean CAMERA_UP_AT_START = true;
 
     // ---------------------------------------------------------------- intake and shooting sequence
@@ -162,18 +165,24 @@ public class MainTeleOp extends LinearOpMode {
     //   2nd = m3 (Expansion Hub motor port 1), the NEW stage that was added in between
     //   3rd = m1 (Control Hub motor port 0), the old "second intake wheel", now last before the shooter
     // Pickup: only the 1st stage (m0) spins (2nd m3 and 3rd m1 stay still; since 2026-11-30). Since 2026-12-07j it is
-    //             ON from START (INTAKE_ON_AT_START); DPAD DOWN switches it off, and on again.
+    //             ON from START (INTAKE_ON_AT_START). Since 2026-12-11 there is no button to switch it off (team: it works).
     // Shooting (feeding): all three (m0, m3, m1) spin inward at a steady power (m0 at M0_SHOOT_POWER, m3 at
-    //             M3_SHOOT_POWER, m1 at M1_SHOOT_POWER), feeding the balls to the shooter, for SHOOT_SECONDS, then it
-    //             goes back to pickup by itself. RIGHT TRIGGER = automatic (drive to the spot first, see "automatic
-    //             shooting" below), DPAD UP = right here (DPAD UP again or LEFT TRIGGER = stop early).
+    //             M3_SHOOT_POWER, m1 at M1_SHOOT_POWER), feeding the balls to the shooter. RIGHT TRIGGER = automatic
+    //             (drive to the spot first, feed for SHOOT_SECONDS, see "automatic shooting" below). DPAD UP = right
+    //             here: ON until DPAD UP is pressed again (or LEFT TRIGGER), since 2026-12-11 (was 5 s).
+    // FLUSH (2026-12-11): while DPAD DOWN is HELD, all three stages spin BACKWARDS at FLUSH_POWER (pushes a jam back
+    //             out of the front); the shooter is not touched. Let go = everything as before (a DPAD UP feeding
+    //             that was on goes on). Flush wins over everything else while held.
     // m3 and m1 run on plain power (no encoder). Their encoder ports were the odometry pods' until 2026-12-07.
     static final double INTAKE_POWER = 0.7;              // m0 only during pickup, forward (+) = pulling balls in
     static final double M0_SHOOT_POWER = 0.7;            // m0 (1st stage) during shooting (steady, inward; since 2026-12-07)
-    static final double M3_SHOOT_POWER = 0.7;            // m3 (2nd stage) during shooting (since 2026-12-07)
-    static final double M1_SHOOT_POWER = 0.7;            // m1 (3rd stage) during shooting (0.5 until 2026-12-10, team: all three 0.7)
+    // m3 / m1 at FULL power since 2026-12-11 (team): two balls side by side jammed the intake and 0.7 couldn't push
+    // them through to the shooter.
+    static final double M3_SHOOT_POWER = 1.0;            // m3 (2nd stage) during shooting (0.7 until 2026-12-11)
+    static final double M1_SHOOT_POWER = 1.0;            // m1 (3rd stage) during shooting (0.5 until 12-10, 0.7 until 12-11)
     static final boolean INTAKE_ON_AT_START = true;      // the pickup (m0) spins from START (2026-12-07j)
-    static final double SHOOT_SECONDS = 5.0;             // how long one shooting sequence feeds the balls
+    static final double SHOOT_SECONDS = 5.0;             // how long one AUTOMATIC shooting (RIGHT TRIGGER) feeds the balls
+    static final double FLUSH_POWER = -1.0;              // DPAD DOWN held: all three stages backwards, full power
     // If a wheel spins the wrong way, flip its direction here (FORWARD <-> REVERSE). Nothing else needs to change.
     static final DcMotorSimple.Direction M0_DIRECTION = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction M3_DIRECTION = DcMotorSimple.Direction.REVERSE;   // new, a guess: check it
@@ -230,9 +239,17 @@ public class MainTeleOp extends LinearOpMode {
     // The sign of the reading depends on mec0's direction (REVERSE) and how the encoder is wired, so we use the size
     // of the speed (Math.abs): the shooter only ever spins one way (its power is never negative).
     static final String SHOOTER_ENCODER_MOTOR = "mec0";
-    // Safety: if a shooter motor reports (almost) no speed this long after START, its encoder cable is probably
-    // missing. Then it runs on plain power instead (the speed controller would otherwise go to full power).
-    static final double SHOOTER_ENCODER_CHECK_SECONDS = 1.5;
+    // Safety: if a shooter motor reports (almost) no speed, its encoder cable is probably missing. Then it runs on
+    // plain power instead (the speed controller would otherwise go to full power).
+    // FIXED 2026-12-11 (team: "randomly" switched to plain power mid-match, shot short, OK again after restarting the
+    // OpMode): the check used to run every loop and switch FOR GOOD on ONE low reading, e.g. one failed hub read
+    // (the SDK then returns 0) or a ball jammed in the flywheel for a moment. Now the speed must stay under 10 % of
+    // the goal for SHOOTER_NO_SPEED_SECONDS in a row, and as soon as the encoder reads a real speed again
+    // (SHOOTER_ENCODER_BACK_SHARE of the goal) the speed control comes back by itself. Each switch goes into the
+    // robot log (tag MainTeleOp) and shows on the DS.
+    static final double SHOOTER_ENCODER_CHECK_SECONDS = 1.5;   // no check this soon after START (still spinning up)
+    static final double SHOOTER_NO_SPEED_SECONDS = 1.0;        // under 10 % this long in a row = no encoder
+    static final double SHOOTER_ENCODER_BACK_SHARE = 0.3;      // reads at least 30 % of the goal = encoder works again
     static final double SHOOTER_READY_TOLERANCE = 0.03;  // within 3% of the target counts as "at speed"
 
     // ---------------------------------------------------------------- camera
@@ -362,9 +379,11 @@ public class MainTeleOp extends LinearOpMode {
     // 2026-12-10e: new spot from the team's drawing on the Panels field view: red audience (57, 81) aiming 38 deg (was
     // (65, 68) / 45 deg: a bit closer to the red wall and farther from the audience wall, flatter angle into C3). The
     // field is point-symmetric (180 deg turn around the middle): red audience <-> blue far, red far <-> blue audience.
-    static final double[] SPOT_X_CM = {57, 57, 308.76, 308.76};
-    static final double[] SPOT_Y_CM = {81, 284.76, 81, 284.76};
-    static final double[] SPOT_AIM_DEG = {38, -38, 142, -142};
+    // 2026-12-11: tried (37, 60) / 34 deg (30 cm farther back, aimed at the cell's right side), then the team compared
+    // all three on the robot and chose the FIRST one: back to (65, 68) / 45 deg (the 2026-12-07 drawing).
+    static final double[] SPOT_X_CM = {65, 65, 300.8, 300.8};
+    static final double[] SPOT_Y_CM = {68, 297.8, 68, 297.8};
+    static final double[] SPOT_AIM_DEG = {45, -45, 135, -135};
     // Which way the balls leave the robot, measured from the robot's FRONT (intake side): 0 = over the front,
     // 180 = over the back. The robot turns to (aim - this). CHECK IT on the robot.
     // (2026-12-08: the CAD odometry top view v10 says "HÁTUL (shooter)" = the shooter is at the BACK. If the balls
@@ -399,7 +418,12 @@ public class MainTeleOp extends LinearOpMode {
 
     private void readGamepad() {
         if (PC_GAMEPAD) {
-            pad.copy(PanelsGamepad.INSTANCE.getFirstManager().asCombinedFTCGamepad(gamepad1));
+            Gamepad combined = PanelsGamepad.INSTANCE.getFirstManager().asCombinedFTCGamepad(gamepad1);
+            // FIX 2026-12-11 (OPTIONS did nothing): Panels sets the combined gamepad's "options" but never "start".
+            // copy() only carries "start" and then rebuilds options = start, so OPTIONS was always false here.
+            // (combined is a new object every loop, so changing it is safe.)
+            combined.start = combined.options;
+            pad.copy(combined);
         } else {
             pad.copy(gamepad1);
         }
@@ -493,6 +517,8 @@ public class MainTeleOp extends LinearOpMode {
         double shooterTargetRpm = SHOOTER_RPM;   // the bumpers could change it while driving (RPM_ADJUST, commented out)
         double shooterTargetTps = shooterTargetRpm / 60.0 * shooterTicksPerRev;         // ticks per second
         boolean[] shooterNoEncoder = new boolean[shooters.length];   // all false at the start
+        double[] shooterLowSeconds = new double[shooters.length];    // how long the speed has read (almost) 0 in a row
+        int shooterEncoderSwitches = 0;                               // plain power <-> speed control switches (telemetry)
         // Our own speed controller (2026-12-07k): the motor runs on plain power, the encoder is only read.
         for (DcMotorEx shooter : shooters) {
             shooter.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
@@ -607,9 +633,8 @@ public class MainTeleOp extends LinearOpMode {
         double feedSeconds = 0;                // feeding time done so far (pauses while pushed away don't count)
         double shotClosestCm = Double.MAX_VALUE;   // RUNAWAY check: the closest the robot got to the spot in this drive
         double homeClosestCm = Double.MAX_VALUE;   // RUNAWAY check for go home
-        ElapsedTime manualShootTimer = new ElapsedTime();  // DPAD UP: the 5 s feeding right here
+        ElapsedTime manualShootTimer = new ElapsedTime();  // DPAD UP: how long the feeding right here has been on
         long lastFeedNanos = System.nanoTime();
-
         // Loop speed counter ("loop" line in the telemetry): loops per second, and the slowest loop in that second.
         ElapsedTime loopRateTimer = new ElapsedTime();
         long lastLoopNanos = System.nanoTime();
@@ -717,8 +742,9 @@ public class MainTeleOp extends LinearOpMode {
 
             readGamepad();   // DS gamepad (+ laptop gamepad through Panels, PC_GAMEPAD). Read the buttons after this.
             boolean homePressed = pad.psWasPressed();   // HOME / PS button. Read each button once per loop
-            boolean downTapped = pad.dpadDownWasPressed();
+            boolean flushHeld = pad.dpad_down;   // FLUSH while held (2026-12-11)
             boolean upTapped = pad.dpadUpWasPressed();
+            boolean optionsPressed = pad.optionsWasPressed();
             boolean trianglePressed = pad.triangleWasPressed();
             boolean crossPressed = pad.crossWasPressed();
             boolean circlePressed = pad.circleWasPressed();
@@ -737,6 +763,14 @@ public class MainTeleOp extends LinearOpMode {
             // Usable for the automatic drives: found, reset OK at INIT, not stuck on garbled reads.
             boolean odometryOk = odo.ok();
 
+            // OPTIONS = HEADING RESET for the driving: point the robot straight AWAY FROM YOU (the way you look from your
+            // driver station onto the field), then press OPTIONS. From then on "forward" on the left stick (and "up" in
+            // POINT turning) is that direction. You don't need to know how the robot started. Only the driving's zero
+            // changes: the odometry's field position / heading (automatic shooting, go home) is not touched.
+            // (It did nothing from 2026-12-08 to 12-11 with PC_GAMEPAD on, see readGamepad.)
+            if (optionsPressed) {
+                gamepad1.rumble(300);   // short buzz = reset done
+            }
             if (pad.options) {
                 if (headingFromPinpoint) {
                     headingZeroDeg = odo.headingDeg;   // "away from the driver" = the way the robot faces now
@@ -797,25 +831,20 @@ public class MainTeleOp extends LinearOpMode {
             double heading = Math.toRadians(headingDeg);
 
             // ------------------------------------------------ intake / shooting right here (DPAD)
-            // DPAD UP = feed the balls right where the robot is, for SHOOT_SECONDS, then back to pickup by itself
-            // (DPAD UP again or LEFT TRIGGER = stop early). Not while the automatic shooting runs.
+            // DPAD UP = feed the balls right where the robot is, ON until DPAD UP is pressed again (or LEFT TRIGGER),
+            // then back to pickup (2026-12-11; it used to stop by itself after 5 s). Not while the automatic shooting runs.
+            // DPAD DOWN (held) = FLUSH, handled at the intake motors below. (It no longer switches the pickup off.)
             if (upTapped && shot == ShotState.IDLE) {
                 if (intakeState == IntakeState.SHOOTING) {
-                    intakeState = IntakeState.COLLECTING;   // stopped early
+                    intakeState = IntakeState.COLLECTING;   // DPAD UP again: stop
+                    gamepad1.rumble(300);
                 } else {
                     intakeState = IntakeState.SHOOTING;
                     manualShootTimer.reset();
                 }
-            } else if (downTapped) {
-                if (intakeState == IntakeState.COLLECTING) {
-                    intakeState = IntakeState.OFF;
-                } else if (intakeState == IntakeState.OFF) {
-                    intakeState = IntakeState.COLLECTING;
-                }
-                // While shooting, DPAD DOWN does nothing.
             }
-            if (intakeState == IntakeState.SHOOTING && (cancelPressed || manualShootTimer.seconds() >= SHOOT_SECONDS)) {
-                intakeState = IntakeState.COLLECTING;   // done (or LEFT TRIGGER): back to pickup
+            if (intakeState == IntakeState.SHOOTING && cancelPressed) {
+                intakeState = IntakeState.COLLECTING;   // LEFT TRIGGER: stop, back to pickup
                 gamepad1.rumble(300);
             }
 
@@ -860,10 +889,28 @@ public class MainTeleOp extends LinearOpMode {
             for (int i = 0; i < shooters.length; i++) {
                 double tps = Math.abs(shooterEncoders[i].getVelocity());   // via mec0's encoder port (2026-12-08)
                 shooterRpm[i] = tps / shooterTicksPerRev * 60.0;
-                if (!SHOOTER_FULL_POWER && !shooterNoEncoder[i] && shooterTimer.seconds() > SHOOTER_ENCODER_CHECK_SECONDS
-                        && Math.abs(shooterRpm[i]) < 0.1 * shooterGoalRpm) {
-                    // No speed reading: no encoder. Run on plain power instead of letting the controller floor it.
-                    shooterNoEncoder[i] = true;
+                // Encoder check (fixed 2026-12-11, see SHOOTER_NO_SPEED_SECONDS): only a LASTING "no speed" counts,
+                // and a real speed reading brings the speed control back.
+                if (!SHOOTER_FULL_POWER && shooterTimer.seconds() > SHOOTER_ENCODER_CHECK_SECONDS) {
+                    if (shooterRpm[i] < 0.1 * shooterGoalRpm) {
+                        shooterLowSeconds[i] += shooterDt;
+                    } else {
+                        shooterLowSeconds[i] = 0;
+                    }
+                    if (!shooterNoEncoder[i] && shooterLowSeconds[i] >= SHOOTER_NO_SPEED_SECONDS) {
+                        // No speed reading for a while: no encoder. Plain power instead of letting the controller floor it.
+                        shooterNoEncoder[i] = true;
+                        shooterEncoderSwitches++;
+                        RobotLog.ww("MainTeleOp", "shooter %s: NO SPEED READING for %.1f s (reads %.0f rpm, goal %.0f) -> plain power. Battery %.1f V",
+                                shooterNames[i], shooterLowSeconds[i], shooterRpm[i], shooterGoalRpm, batteryVolts);
+                    } else if (shooterNoEncoder[i] && shooterRpm[i] > SHOOTER_ENCODER_BACK_SHARE * shooterGoalRpm) {
+                        // The encoder reads a real speed again: back to the speed control.
+                        shooterNoEncoder[i] = false;
+                        shooterI[i] = 0;
+                        shooterEncoderSwitches++;
+                        RobotLog.ww("MainTeleOp", "shooter %s: speed reading is back (%.0f rpm) -> speed control again",
+                                shooterNames[i], shooterRpm[i]);
+                    }
                 }
                 double power;
                 if (SHOOTER_FULL_POWER) {
@@ -1093,7 +1140,11 @@ public class MainTeleOp extends LinearOpMode {
             double m0Power = 0;   // 1st stage
             double m3Power = 0;   // 2nd stage
             double m1Power = 0;   // 3rd stage
-            if (feeding) {
+            if (flushHeld) {
+                m0Power = FLUSH_POWER;   // FLUSH (DPAD DOWN held): all three backwards, wins over everything
+                m3Power = FLUSH_POWER;
+                m1Power = FLUSH_POWER;
+            } else if (feeding) {
                 m0Power = M0_SHOOT_POWER;   // shooting: all three stages (wins over everything else)
                 m3Power = M3_SHOOT_POWER;
                 m1Power = M1_SHOOT_POWER;
@@ -1215,7 +1266,11 @@ public class MainTeleOp extends LinearOpMode {
             StringBuilder shooterText = new StringBuilder();
             for (int i = 0; i < shooters.length; i++) {
                 shooterText.append(String.format("%s %.0f rpm%s   ", shooterNames[i], shooterRpm[i],
-                        shooterNoEncoder[i] ? " (NO ENCODER! plain power)" : ""));
+                        shooterNoEncoder[i] ? " (NO SPEED READING! plain power, comes back by itself)" : ""));
+            }
+            if (shooterEncoderSwitches > 0) {
+                // Tells us it happened even if it already came back (the details are in the robot log).
+                shooterText.append(String.format("[encoder dropped out / came back %d x]  ", shooterEncoderSwitches));
             }
             if (SHOOTER_FULL_POWER) {
                 shooterText.append("FULL POWER");
@@ -1233,7 +1288,7 @@ public class MainTeleOp extends LinearOpMode {
             String shotText;
             if (shot == ShotState.IDLE) {
                 shotText = intakeState == IntakeState.SHOOTING
-                        ? String.format("SHOOTING RIGHT HERE %.1f / %.0f s (LT = stop)", manualShootTimer.seconds(), SHOOT_SECONDS)
+                        ? String.format("SHOOTING RIGHT HERE for %.0f s (DPAD UP or LT = stop)", manualShootTimer.seconds())
                         : (shotNote.isEmpty() ? "ready" : shotNote) + " (RT = shoot)";
             } else {
                 shotText = String.format("%s -> %s, %.0f cm / %.1f deg off, fed %.1f / %.0f s (LT = cancel)",
@@ -1242,6 +1297,9 @@ public class MainTeleOp extends LinearOpMode {
             }
             telemetry.addData("auto shoot", shotText);
             telemetry.addData("speed", fastSpeed ? "SPEED 2 (full)  (LB = precise)" : "PRECISE (half)  (RB = SPEED 2)");
+            if (flushHeld) {
+                telemetry.addData("intake", "FLUSH: all stages backwards (let go of DPAD DOWN = normal)");
+            }
 
             // AprilTags.
             String tagText;

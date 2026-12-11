@@ -1,6 +1,6 @@
 ---
 tags: [feature, main, shooting, odometry, apriltag]
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 # Auto Shooting
 
@@ -49,7 +49,7 @@ Note: the power ramp (`PowerRamp`, +0.1 per loop) was removed on 2026-12-08 (dri
 Rules (G304): own side, touching the wall, not in the LOADING ZONE (red A5 / blue F2), not touching a FLOWER (walls at A2/A3, B6/C6, D1/E1, F4/F5 seams), fully still after INIT. The numbers assume an 18 in robot pushed against the wall: **measure our real center-to-wall distance and correct them.**
 
 ## Shooting spots (`SPOT_*`), first guesses
-From the team's drawing (2026-12-07: red shoots from the A/B-1/2 tile corner diagonally into the cell at C3). The HIVE tips, so each alliance has one spot per cell: red C3 (audience) from (57, 81) at 38°, red C4 (far) from (57, 284.76) at −38°, blue D3 from (308.76, 81) at 142°, blue D4 from (308.76, 284.76) at −142° (2026-12-10: new red spot from the team's drawing on the Panels field view, was (65, 68) at 45°). `SHOOTER_DIRECTION_DEG` = which side the balls leave (0 = front / intake side, 180 = back): **check it**.
+From the team's drawing (2026-12-07: red shoots from the A/B-1/2 tile corner diagonally into the cell at C3). The HIVE tips, so each alliance has one spot per cell: red C3 (audience) from (65, 68) at 45°, red C4 (far) from (65, 297.8) at −45°, blue D3 from (300.8, 68) at 135°, blue D4 from (300.8, 297.8) at −135°. History: (65, 68) / 45° from the 2026-12-07 drawing → (57, 81) / 38° on 2026-12-10 (hit the middle of the cell) → (37, 60) / 34° on 2026-12-11 (30 cm back, aimed at the right side) → on 2026-12-11 the team compared them on the robot and chose the **first one, (65, 68) / 45°**, again. `SHOOTER_DIRECTION_DEG` = which side the balls leave (0 = front / intake side, 180 = back): **check it**.
 
 ## Mixing odometry and camera (FieldLocalizer) — NOT USED since 2026-12-08
 Removed from Main until the odometry alone is proven right (team decision 2026-12-08). The code (`teamcode/FieldLocalizer.java`) is kept for later; this is how it worked:

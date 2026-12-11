@@ -1,6 +1,6 @@
 ---
 tags: [todo, untested]
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 # Robot Test Checklist
 
@@ -105,7 +105,9 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 ## Autonomous: [[Main Auto]] (since 2026-12-10)
 - [ ] (12-10h) Both on the DS Autonomous list: "Auto kamerával" and "Auto kamera nélkül"; the INIT telemetry says which one runs
 - [ ] (12-10h) Shooting: all three intake wheels feed at 0.7 (`m1` too, was 0.5), in Main (DPAD UP / RT) and in both autos
-- [ ] (12-10h) New first shooting spot (57, 81) / 38°: does the ball land in C3? (also Main's RT)
+- [x] (12-10h) First shooting spot (57, 81) / 38°: landed in the MIDDLE of C3 (team, 12-11)
+- [x] (12-11) Spot (37, 60) / 34° tried; team chose the first spot (65, 68) / 45° again (Main RT + both autos)
+- [ ] (12-11) m3 + m1 at full power (1.0) while shooting: do two balls side by side still jam? Are balls fed too fast for the shooter (rpm drops a lot)?
 - [ ] (12-10h) Garden row: the robot turns to 180° past the row, goes down next to the audience wall, drives slowly along the 4 balls into the corner and backs out. Does m0 pull all 4 in, also the ones right at the wall? (else lower `GARDEN_ROW_Y`)
 - [ ] (12-10h) "Auto kamera nélkül": after the garden it parks in the red loading zone (robot partly inside, NOT touching the wall), before 30 s
 - [ ] (12-10h) Blue start: the path is turned 180° (garden at F6, shoots into D4 first, parks in the blue loading zone near the audience)
@@ -120,3 +122,15 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] Main Auto at the first spot: "tags seen" shows RED AUDIENCE now; tip check says TIPPED / not tipped (not CAN'T TELL)
 - [ ] Camera warning: start Main with the camera unplugged → after ~6 s the top line says "!! CAMERA NOT WORKING ..."; with the camera working the line is not there
 - [ ] (curve OFF since 12-10d) Camera stream colors normal again (not red); WB still OK. With a new webcam (C270): "camera" line shows exposure ms + gain, brightness near 115 even with a lamp in view
+- [x] (12-11) BRIO 105: exposure control works (team: "the exposure correction is good"; log: exposure 8.3 → 25 ms by itself)
+- [ ] (12-11) Camera Stream right side up after `PICTURE_ROTATE_180` (not mirrored: text reads normally); AprilTag lines still appear
+- [ ] (12-11) Window / lamp in view: "camera" line shows "xx% white (ignored)" and the tags stay bright enough to be found
+- [ ] (12-11) AprilTag distance with the BRIO: put a tag group at a measured distance, compare with the telemetry (`TAG_LENS_FX/FY` probably need a new value)
+
+## 2026-12-11 (later): buttons, flush, OPTIONS, position hold, shooter check
+- [x] DPAD UP: feeding stays ON (no 5 s stop); DPAD UP again stops it (short buzz); LT also stops it
+- [x] DPAD DOWN held: all three intake wheels spin BACKWARDS at full power, shooter unchanged; let go = back to normal (pickup on again, a DPAD UP feeding goes on)
+- [x] OPTIONS (with `PC_GAMEPAD` true): short buzz; point the robot away from you, press OPTIONS, then left stick up = drives away from you
+- [x] Camera UP (0.27) looks right for the AprilTags
+- [x] [[Position Hold]]: worked, but the team removed it (not needed)
+- [ ] Shooter: whole match without "NO SPEED READING"; if "[encoder dropped out / came back N x]" shows, pull the robot log (tag MainTeleOp) for Claude

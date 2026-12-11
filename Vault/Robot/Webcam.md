@@ -1,11 +1,12 @@
 ---
 tags: [robot, hardware, sensor, vision]
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 # Webcam
 
-- Config name **`Webcam 1`**, plugged into the Control Hub's **USB 3.0** port.
-- **320×240 in MJPEG.** This webcam has no 320×240 in the default YUY2 format, and asking for it crashes at INIT (see [[Lessons Learned]]).
+- **Since 2026-12-11: Logitech BRIO 105** (USB id `046d:094b`, serial 2542ZB410X08). Its exposure CAN be set, see "BRIO 105" at the bottom. The old no-name webcam (sections below) could not.
+- Config name **`Webcam 1`**, plugged into the Control Hub's **USB 3.0** port. **A new camera needs a DS config rescan:** the config ties "Webcam 1" to the camera's USB id / serial, so after swapping cameras: ⋮ → Configure Robot → Edit → Scan → name the new webcam `Webcam 1` (delete the old one) → Save.
+- **320×240 in MJPEG.** The old webcam had no 320×240 in the default YUY2 format, and asking for it crashed at INIT (see [[Lessons Learned]]). The BRIO has 320×240 in both.
 - To see the picture: on the DS, **⋮ → Camera Stream**, only during INIT.
 - This season's game pieces are **lime-yellow balls**.
 
@@ -54,3 +55,13 @@ The robot log (the SDK writes every camera setting call into it) showed: for our
 **Rewriting the camera's firmware?** Not realistic: no-name maker, unknown chip, no firmware or tools, a mistake can kill the camera for good, and the exposure is done inside the chip anyway. Changing a COTS camera's firmware may also be a rules question.
 
 **The real fix: a webcam whose exposure can be set**, e.g. **Logitech C270** (the usual FTC camera; the SDK's own AprilTag exposure example is written for it) or C920. `CameraAutoExposure` then controls its exposure + gain by itself (nothing to change in the code). With it, a short exposure (a few ms) + more gain gives sharp AprilTags even while the robot moves.
+
+## BRIO 105: exposure works (2026-12-11)
+The team bought a **Logitech BRIO 105** because the old webcam's exposure could not be set (only gain, which made noise).
+- **USB descriptor** (read from the robot): the camera part offers **auto-exposure mode, auto-exposure priority and exposure time**; the processing part has brightness, contrast, saturation, sharpness, white balance (+ auto), backlight compensation, gain, power line frequency. 320×240 in MJPEG and YUY2.
+- **SDK (robot log, tag `CameraAutoExposure`, "camera can do" line at the start):** exposure supported, modes **Manual** and **AperturePriority** (= its own auto), exposure **0.5-250 ms**, gain **0-255**. In the first test our control moved it by itself from 8.3 ms to 25 ms, brightness held at 115. Team: "the exposure correction is good".
+- **Windows and lamps:** `CameraAutoExposure` now leaves blown-out pixels (brighter than `CLIP_LEVEL` 235) out of the median. A window / lamp may turn white; the exposure is set for the rest (field, AprilTags). Only when more than 75 % of the picture is white (`MAX_CLIPPED_SHARE`) does it darken. Telemetry "camera": `brightness 115 (target 115), 20% white (ignored), exposure .. ms, gain .., WB .. K`.
+- Each step now also accounts for the JPEG brightness curve (`PICTURE_GAMMA` 2: twice the light ≈ 1.4× the brightness number), so it reaches the target in fewer steps.
+- White balance: unchanged.
+- **The picture was upside down** (the camera is mounted the other way round): `PICTURE_ROTATE_180` = true turns every picture 180° before the AprilTag finder and the DS Camera Stream. If it is then right side up but mirrored (text backwards): `PICTURE_ROTATE_180` false, `PICTURE_MIRROR` true.
+- **Still to do:** the lens is different, so `TAG_LENS_FX/FY` (290, an estimate for the old camera) is probably wrong → AprilTag **distances** are off (the aim left / right is not affected much). Measure: a tag group at a known distance, compare.

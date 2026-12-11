@@ -32,9 +32,12 @@ import java.util.concurrent.TimeUnit;
 //   (up to MAX_EXPOSURE_MS, longer would blur the picture while the robot moves), then more gain (amplification).
 //   Too bright: first less gain, then a shorter exposure. Small steps, and always one picture taken with the new
 //   setting is measured before the next step, so it doesn't swing.
-//   !! OUR WEBCAM CAN'T DO THIS (found in the robot log 2026-12-10b): the SDK reports NO exposure mode and
-//   isExposureSupported() = false for it ("LSK Meeting Eye", no-name). Its own automatic always decides, and it darkens
-//   the whole picture when a lamp / window is in view. So, in addition:
+//   WINDOWS AND LAMPS (2026-12-11): pixels that are already blown out (brighter than CLIP_LEVEL) are LEFT OUT of the
+//   median. A window or a lamp is allowed to turn white; the exposure is set for everything else (the field, the
+//   AprilTags). Only if almost the whole picture is blown out (MAX_CLIPPED_SHARE) does it count as "too bright".
+//   A camera's own automatic does the opposite: the window pulls its average up and it darkens the tags.
+//   Needs a camera whose exposure can be set: since 2026-12-11 a Logitech BRIO 105. The old no-name webcam
+//   ("LSK Meeting Eye") could not (the SDK reported isExposureSupported() = false), so for it there was also:
 // SOFTWARE BRIGHTNESS (2026-12-10c), works with ANY camera: every picture gets a brightness curve ("gamma") that moves
 //   its median to TARGET_BRIGHTNESS, BEFORE the AprilTag finder and the DS Camera Stream see it. A curve, not a plain
 //   multiplication: dark parts are lifted a lot, bright parts (the lamp, the window) only a little, so they don't
@@ -58,6 +61,12 @@ import java.util.concurrent.TimeUnit;
 public class CameraAutoExposure implements VisionProcessor {
 
     // ---------------------------------------------------------------- settings
+    // Picture orientation (2026-12-11, the BRIO 105 showed the picture upside down). Needs this processor to be added
+    // FIRST to the VisionPortal (it is in Main and Main Auto).
+    // true = turn every picture 180 deg (camera mounted upside down). If the picture is then right side up but
+    // left / right are swapped (text reads backwards), set this false and PICTURE_MIRROR true.
+    public static final boolean PICTURE_ROTATE_180 = true;
+    public static final boolean PICTURE_MIRROR = false;     // only used if PICTURE_ROTATE_180 is false
     public static final double TARGET_BRIGHTNESS = 115;     // wanted median brightness, 0 (black) .. 255 (white)
     public static final double BRIGHTNESS_DEADBAND = 0.12;  // within 12 % of the target: leave it alone (no flicker)
     public static final double MAX_STEP = 1.8;              // one step changes the light by at most x1.8 (or /1.8)
@@ -65,6 +74,13 @@ public class CameraAutoExposure implements VisionProcessor {
     public static final double START_EXPOSURE_MS = 10;      // first exposure if the camera doesn't say its own
     public static final double ADJUST_PERIOD_S = 0.15;      // at most this often a camera change
     public static final int FRAMES_AFTER_CHANGE = 2;        // pictures to wait after a change before measuring again
+    // Windows / lamps (2026-12-11): pixels at least this bright (0..255) are "blown out" and not measured.
+    public static final int CLIP_LEVEL = 235;
+    // More of the picture blown out than this share = really too bright (darken), not just a window in view.
+    public static final double MAX_CLIPPED_SHARE = 0.75;
+    // The picture's brightness numbers are not proportional to the light (JPEG "gamma"): to make the median x1.4
+    // brighter the camera needs about x1.4^2 = x2 more light. Makes it reach the target in fewer steps.
+    public static final double PICTURE_GAMMA = 2.0;
 
     public static final boolean WHITE_BALANCE_ON = true;
     public static final double WB_DEADBAND = 0.05;          // blue / red within 5 %: leave it alone
@@ -94,7 +110,8 @@ public class CameraAutoExposure implements VisionProcessor {
     private byte[] pixels;
     private final int[] histogram = new int[256];
     private volatile int frameCount = 0;
-    private volatile double medianBrightness = -1;   // -1 = no picture yet
+    private volatile double medianBrightness = -1;   // -1 = no picture yet; blown-out pixels left out
+    private volatile double clippedShare = 0;        // share of the picture brighter than CLIP_LEVEL (window, lamp)
     private volatile double blueOverRed = 1;         // of the grayish pixels
     private volatile double grayishShare = 0;
     private volatile double gamma = 1.0;                 // the software brightness curve now in use
@@ -138,6 +155,13 @@ public class CameraAutoExposure implements VisionProcessor {
 
     @Override
     public Object processFrame(Mat frame, long captureTimeNanos) {
+        // Camera mounted upside down (BRIO 105, 2026-12-11): turn the picture right side up FIRST, so the AprilTag
+        // finder and the DS Camera Stream (both after this processor) get it the right way round.
+        if (PICTURE_ROTATE_180) {
+            Core.flip(frame, frame, -1);   // -1 = flip up-down AND left-right = turned 180 deg
+        } else if (PICTURE_MIRROR) {
+            Core.flip(frame, frame, 1);    // 1 = left-right only
+        }
         Imgproc.resize(frame, small, new Size(SMALL_W, SMALL_H), 0, 0, Imgproc.INTER_AREA);
         int channels = small.channels();
         int count = (int) small.total();
@@ -170,16 +194,25 @@ public class CameraAutoExposure implements VisionProcessor {
                 }
             }
         }
-        // Median: walk the histogram until half the pixels are counted.
-        int half = count / 2, seen = 0, median = 0;
-        for (int v = 0; v < 256; v++) {
-            seen += histogram[v];
-            if (seen >= half) {
-                median = v;
-                break;
+        // Median of the pixels that are NOT blown out (window / lamp left out): walk the histogram until half of them
+        // are counted. If (nearly) everything is blown out, the median is 255 = "too bright".
+        int unclipped = 0;
+        for (int v = 0; v < CLIP_LEVEL; v++) {
+            unclipped += histogram[v];
+        }
+        int median = 255;
+        if (unclipped > 0) {
+            int half = (unclipped + 1) / 2, seen = 0;
+            for (int v = 0; v < CLIP_LEVEL; v++) {
+                seen += histogram[v];
+                if (seen >= half) {
+                    median = v;
+                    break;
+                }
             }
         }
         medianBrightness = median;
+        clippedShare = (count - unclipped) / (double) count;
         grayishShare = grayN / (double) count;
         if (grayishShare >= MIN_GRAYISH_SHARE) {
             blueOverRed = (grayB + 1.0) / (grayR + 1.0);
@@ -267,6 +300,7 @@ public class CameraAutoExposure implements VisionProcessor {
         StringBuilder n = new StringBuilder();
         exposure = portal.getCameraControl(ExposureControl.class);
         gain = portal.getCameraControl(GainControl.class);
+        logCapabilities();
         if (exposure != null && exposure.isExposureSupported() && exposure.isModeSupported(ExposureControl.Mode.Manual)
                 && exposure.setMode(ExposureControl.Mode.Manual)) {
             manualExposure = true;
@@ -286,7 +320,8 @@ public class CameraAutoExposure implements VisionProcessor {
                 gain = null;
             }
         } else {
-            n.append("exposure: this camera can't be set (its own auto), our curve corrects it. ");
+            n.append(SOFTWARE_BRIGHTNESS_ON ? "exposure: this camera can't be set (its own auto), our curve corrects it. "
+                    : "!! exposure: this camera can't be set, its own auto decides (a window / lamp will darken it). ");
         }
         whiteBalance = portal.getCameraControl(WhiteBalanceControl.class);
         if (WHITE_BALANCE_ON && whiteBalance != null && whiteBalance.getMaxWhiteBalanceTemperature() > whiteBalance.getMinWhiteBalanceTemperature()
@@ -306,11 +341,39 @@ public class CameraAutoExposure implements VisionProcessor {
         lastAdjustNanos = System.nanoTime();
     }
 
+    // Once, when the camera starts: what the camera says it can do, into the robot log (adb logcat, tag
+    // CameraAutoExposure). Tells us after a test whether this webcam's exposure can be set.
+    private void logCapabilities() {
+        StringBuilder s = new StringBuilder("camera can do:");
+        if (exposure == null) {
+            s.append(" no exposure control;");
+        } else {
+            s.append(" exposure supported ").append(exposure.isExposureSupported()).append(", modes");
+            for (ExposureControl.Mode m : ExposureControl.Mode.values()) {
+                if (m != ExposureControl.Mode.Unknown && exposure.isModeSupported(m)) {
+                    s.append(' ').append(m);
+                }
+            }
+            s.append(String.format(", now %s, exposure %d-%d us (now %d);", exposure.getMode(),
+                    exposure.getMinExposure(TimeUnit.MICROSECONDS), exposure.getMaxExposure(TimeUnit.MICROSECONDS),
+                    exposure.getExposure(TimeUnit.MICROSECONDS)));
+        }
+        s.append(gain == null ? " no gain control;"
+                : String.format(" gain %d-%d (now %d);", gain.getMinGain(), gain.getMaxGain(), gain.getGain()));
+        RobotLog.ii("CameraAutoExposure", s.toString());
+    }
+
     // More light when the median is too dark, less when too bright. Returns true if the camera was changed.
     private boolean adjustBrightness() {
-        double ratio = TARGET_BRIGHTNESS / Math.max(2.0, medianBrightness);
-        if (Math.abs(Math.log(ratio)) < Math.log(1 + BRIGHTNESS_DEADBAND)) {
-            return false;
+        double ratio;
+        if (clippedShare > MAX_CLIPPED_SHARE) {
+            ratio = 1 / MAX_STEP;   // almost all white: really too bright
+        } else {
+            ratio = TARGET_BRIGHTNESS / Math.max(2.0, medianBrightness);
+            if (Math.abs(Math.log(ratio)) < Math.log(1 + BRIGHTNESS_DEADBAND)) {
+                return false;
+            }
+            ratio = Math.pow(ratio, PICTURE_GAMMA);   // brightness ratio -> light ratio
         }
         ratio = Math.max(1 / MAX_STEP, Math.min(MAX_STEP, ratio));
         if (ratio > 1) {
@@ -426,11 +489,17 @@ public class CameraAutoExposure implements VisionProcessor {
             return note;
         }
         StringBuilder s = new StringBuilder();
-        double g = gamma;
-        double after = medianBrightness < 0 ? -1
-                : 255 * Math.pow(Math.max(0, medianBrightness) / 255.0, Math.abs(g - 1) < GAMMA_DEADBAND ? 1 : g);
-        s.append(String.format("brightness from camera %.0f -> after our curve %.0f (target %.0f, gamma %.2f)",
-                medianBrightness, after, TARGET_BRIGHTNESS, g));
+        if (SOFTWARE_BRIGHTNESS_ON) {
+            double g = gamma;
+            double after = medianBrightness < 0 ? -1
+                    : 255 * Math.pow(Math.max(0, medianBrightness) / 255.0, Math.abs(g - 1) < GAMMA_DEADBAND ? 1 : g);
+            s.append(String.format("brightness from camera %.0f -> after our curve %.0f (target %.0f, gamma %.2f)",
+                    medianBrightness, after, TARGET_BRIGHTNESS, g));
+        } else {
+            s.append(String.format("brightness %.0f (target %.0f)", medianBrightness, TARGET_BRIGHTNESS));
+        }
+        // How much of the picture is blown out (window, lamp) and so left out of the measurement.
+        s.append(String.format(", %.0f%% white (ignored)", clippedShare * 100));
         if (manualExposure) {
             s.append(String.format(", exposure %.1f ms", exposureUs / 1000.0));
             if (gain != null) {

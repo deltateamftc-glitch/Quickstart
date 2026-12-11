@@ -1,6 +1,6 @@
 ---
 tags: [robot, hardware, servo, camera, untested]
-updated: 2026-12-07
+updated: 2026-12-11
 ---
 # Camera Servos s2L s2R
 
@@ -29,7 +29,7 @@ Like the [[Arm Servos sL sR]], the two servos hold the **same** camera mount and
 - Positions in sync (2026-12-01): **s2R 0.10 = s2L 0.13**, so s2L always gets s2R + 0.03 (`CAMERA_S2L_OFFSET`).
 
 ## In Main TeleOp (since 2026-12-01, untested)
-- **CIRCLE** switches the camera: **DOWN** = `CAMERA_DOWN` 0 (rest position, at START) ↔ **UP** = `CAMERA_UP` **0.30** (2026-12-07; history: 0.4 tilted too far up, then 0.24 not far enough, 0.30 is in between, a bit closer to 0.24).
+- **CIRCLE** switches the camera: **DOWN** = `CAMERA_DOWN` 0 (rest position, at START) ↔ **UP** = `CAMERA_UP` **0.27** (since 2026-12-11 with the BRIO camera, 0.30 looked too far up; history: 0.4 tilted too far up, then 0.24 not far enough, 0.30 is in between, a bit closer to 0.24).
 - Both servos always move together (s2R = the number, s2L = the number + 0.03).
 - Nothing moves it during INIT (the startup check that tilted it a little was removed on 2026-12-07). It goes DOWN at START.
 - With the camera UP, HOME = [[AprilTag Aim]] (with it DOWN, HOME = [[Ball Grab]]). Moving the camera stops either one.

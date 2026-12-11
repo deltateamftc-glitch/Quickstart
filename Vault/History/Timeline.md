@@ -1,6 +1,6 @@
 ---
 tags: [history]
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 # Timeline
 
@@ -51,3 +51,7 @@ What happened when, 2026–27 season. The full detail is in `FTC_HANDOFF.md`.
 - **12-10** (evening) **Webcam can't set its exposure** (robot log: no exposure mode supported), so a lamp / window still darkened the picture. Added a **software brightness curve** (gamma to median 115 on every picture, before the AprilTag finder). See [[Webcam]].
 - **12-10** (evening, later) The brightness curve made the picture **red** (only noise in the dark parts): **switched off**. The webcam's USB descriptor shows it has **no exposure control at all**; firmware rewriting ruled out. Real fix: a webcam with exposure control (e.g. Logitech C270). See [[Webcam]].
 - **12-10** (night) **Two autos + fixes** (team): "Auto kamerával" ([[Main Auto]], camera tip check) and **"Auto kamera nélkül"** (no camera at all: shoot, garden pollen, **park in the loading zone**: 5 points, counts toward the SWARM RP). Garden pollen now picked up **along the row** at the audience wall (game manual), not into the corner at 45°. Blue = the red path **turned 180°** (point-symmetric field: blue garden F6, blue D4 starts up), not mirrored. New red shooting spot **(57, 81) / 38°** from the team's drawing (Main + autos). All three [[Intake]] wheels feed at **0.7** (`m1` was 0.5).
+- **12-11** **New webcam: Logitech BRIO 105** ([[Webcam]]). Its exposure can be set (SDK: Manual + AperturePriority, 0.5-250 ms, gain 0-255); needed a DS config rescan ("Webcam 1" was tied to the old camera's id). `CameraAutoExposure` now ignores blown-out pixels (window, lamp) when measuring, so they can't darken the AprilTags; team: "exposure correction is good". Picture was upside down → turned 180° in software (`PICTURE_ROTATE_180`). Shooting spot moved **30 cm back and aimed at the right side of the cell**: red audience **(37, 60) / 34°** (was (57, 81) / 38°, which hit the middle).
+- **12-11** (later) Team compared the three shooting spots on the robot and chose the **first one again: (65, 68) / 45°** (Main + autos). Two balls side by side jammed the [[Intake]] → `m3` and `m1` feed at **full power (1.0)** while shooting (`m0` stays 0.7).
+- **12-11** (evening) [[Main TeleOp]] controls: **DPAD UP** feeds until pressed again (no 5 s limit); **DPAD DOWN held = flush** (all [[Intake]] stages backwards, full power; the pickup toggle is gone); **OPTIONS heading reset fixed** (Panels' combined gamepad never set `start`, so `copy()` lost OPTIONS since 12-08); **shooter "random plain power" fixed** (one low speed reading latched it for the whole match; now 1 s in a row, and it comes back); `CAMERA_UP` 0.30 → 0.27; new experimental [[Position Hold]].
+- **12-11** (night) Team tested: DPAD UP toggle, flush, OPTIONS reset and the lower camera all **work**. [[Position Hold]] removed (not needed). Pushed to GitHub.

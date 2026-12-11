@@ -1,6 +1,6 @@
 ---
 tags: [robot, hardware, shooter, untested]
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 # Shooter
 
@@ -15,6 +15,7 @@ updated: 2026-12-08
 
 ## Safety nets
 - If the shooter reports almost no speed 1 s after START (`SHOOTER_ENCODER_CHECK_SECONDS`), the encoder is probably not plugged in. It then runs on plain power and telemetry warns **NO ENCODER**.
+- **Fixed 2026-12-11:** the team saw the shooter "randomly" drop to plain power mid-match (shot short, OK again after restarting the OpMode). Cause: that check ran every loop and switched **for good** on ONE low speed reading (one failed hub read returns 0, or a ball jammed in the flywheel for a moment). Now the speed must read under 10 % of the goal for **1 s in a row** (`SHOOTER_NO_SPEED_SECONDS`), and when it reads a real speed again (30 %, `SHOOTER_ENCODER_BACK_SHARE`) the speed control **comes back by itself**. Telemetry: "NO SPEED READING! plain power, comes back by itself" while it lasts, and "[encoder dropped out / came back N x]" afterwards. Each switch is written to the robot log (tag `MainTeleOp`, with the battery voltage): pull it with adb after a match where it happened, to see why (encoder cable on the Expansion Hub port 0 / hub connection / jam).
 - `SHOOTER_FULL_POWER = true` skips speed control and runs full power (1.0).
 
 ## To check

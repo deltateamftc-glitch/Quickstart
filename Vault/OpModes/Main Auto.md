@@ -2,7 +2,7 @@
 tags: [opmode, experimental, autonomous, odometry, untested]
 file: TeamCode/src/main/java/org/firstinspires/ftc/teamcode/experimental/MainAuto.java
 ds-name: Auto kamerával / Auto kamera nélkül
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 # Main Auto
 
@@ -14,7 +14,7 @@ Two autonomous OpModes (30 s), group "Auto" (the Autonomous list), both untested
 | **"Auto kamera nélkül"** | `experimental/MainAutoNoCamera.java` (only `useCamera()` = false, everything else is MainAuto's) | **not opened at all**, odometry only |
 
 ## "Auto kamerával" (red, start PIROS 1 = B1)
-1. **First shot:** drives to the first shooting spot (red `SPOT` 0: **X 57, Y 81 cm, aim 38°**, new spot from the team's drawing since 2026-12-10h; it was 65 / 68 / 45°) and shoots for 4 s (`SHOOT_SECONDS`) into the HIVE cell that **starts tipped UP** (`FIRST_CELL` = 0: red C3, blue D4).
+1. **First shot:** drives to the first shooting spot (red `SPOT` 0: **X 65, Y 68 cm, aim 45°** (the first spot; the team tried 57 / 81 / 38° and 37 / 60 / 34° and chose this one again on 2026-12-11)) and shoots for 4 s (`SHOOT_SECONDS`) into the HIVE cell that **starts tipped UP** (`FIRST_CELL` = 0: red C3, blue D4).
 2. **Tip check (camera):** 0.5 s after the shot (`TIP_CHECK_DELAY_S`) it watches that cell's AprilTag group for 1 s (`TIP_CHECK_S`). **Seen before / during the shot and gone now = the HIVE tipped**. **Never seen at all = "CAN'T TELL"**, counted as not tipped (same cell again).
 3. **GARDEN pollen (since 2026-12-10h):** per the game manual (10.3.1) the 4 pollen of our GARDEN stand **in a row along the audience wall**, starting in the A1 corner (the red GARDEN tape, 58 cm). So the robot no longer goes into the corner at 45°:
    - turns to 180° (intake toward the red wall) at (100, 50), past the end of the row,
@@ -22,7 +22,7 @@ Two autonomous OpModes (30 s), group "Auto" (the Autonomous list), both untested
    - drives **slowly along the row** (power 0.3, `GARDEN_SWEEP_POWER`) into the corner, at most 3.5 s (`GARDEN_SWEEP_S`), the front gently touching the red wall at the end,
    - waits 1 s (`PICKUP_WAIT_S`), then **backs out** the same way through (80, 30).
    Only `m0` (the front intake stage) spins; the arm stays UP.
-4. **Second shot:** **tipped** → up along the red wall (through X 52, Y 166 cm) to the far spot (`SPOT` 1: X 57, Y 284.76, aim −38°), shoots into C4. **Not tipped** → back to the first spot, same cell.
+4. **Second shot:** **tipped** → up along the red wall (through X 52, Y 166 cm) to the far spot (`SPOT` 1: X 65, Y 297.8, aim −45°), shoots into C4. **Not tipped** → back to the first spot, same cell.
 
 ## "Auto kamera nélkül"
 1. First shot (same as above), 2. GARDEN pollen (same as above), 3. **PARK:** through (52, 166) up along the red wall into our **LOADING ZONE**: stops at (35, 273), facing 180°. The red loading zone is 58.4 × 28 cm on the red wall, Y ~243-302 cm; the robot is 16 cm inside it, but its side stays 12 cm from the wall.
@@ -37,7 +37,7 @@ The field is **point-symmetric** (turned 180° around its middle; game manual Fi
 - Same INIT as [[Main TeleOp]]: Pinpoint reset + gyro calibration (**robot still**), **LB / RB** = start position (KÉK 1, KÉK 2, PIROS 1, PIROS 2), **TRIANGLE** = recalibrate. Nothing moves during INIT. The telemetry says which version runs.
 - At START: [[Shooter]] soft start + Main's speed controller, ball arm UP, intake `m0` on; with the camera version also the camera UP (tags).
 - Driving: the shared `GoToPose` controller with Main's `HOME_*` gains ([[Go Home Tuner]]) on the [[Pedro Pathing]] field position. Pedro's own follower is not tuned, so it is not used.
-- Shooting: all three [[Intake]] stages feed at **0.7** (since 2026-12-10h also `m1`, was 0.5), the robot holds the spot. A shot waits at most 3 s for AT SPEED (`SHOOTER_SPEED_WAIT_S`).
+- Shooting: the [[Intake]] stages feed at `m0` **0.7**, `m3` + `m1` **1.0** (full power since 2026-12-11 against jams; `m1` was 0.5 until 12-10h, both 0.7 until 12-11), the robot holds the spot. A shot waits at most 3 s for AT SPEED (`SHOOTER_SPEED_WAIT_S`).
 - **Safety:** each drive has a time limit; **RUNAWAY** (30 cm farther from the target than it has been) or lost odometry **stops the auto** and the robot stands still. The telemetry says where and why. Push steps (the garden row) just go on when their time is up.
 - The path is a list of steps in `buildPath(camera)` (drive, shoot, tip check, wait, arm, intake): easy to change.
 - Main's numbers (arm, camera, intake, shooter, start positions, shooting spots) are **copied** into the file: keep them equal when Main changes.

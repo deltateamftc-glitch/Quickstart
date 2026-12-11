@@ -1,6 +1,6 @@
 ---
 tags: [code, tuning]
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 # Tuning Constants
 
@@ -11,8 +11,8 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 |---|---|---|
 | `INTAKE_POWER` | 0.7 | Pickup power (only `m0`, the 1st stage) |
 | `M0_SHOOT_POWER` | 0.7 | `m0` (1st stage) power while shooting (team-set 2026-12-07) |
-| `M3_SHOOT_POWER` | 0.7 | `m3` (2nd stage) power while shooting (team-set 2026-12-07) |
-| `M1_SHOOT_POWER` | 0.7 | `m1` (3rd stage) power while shooting (0.5 until 2026-12-10, team: all three 0.7) |
+| `M3_SHOOT_POWER` | 1.0 | `m3` (2nd stage) power while shooting (0.7 until 2026-12-11; full power because two balls side by side jammed the intake) |
+| `M1_SHOOT_POWER` | 1.0 | `m1` (3rd stage) power while shooting (0.5 until 12-10, 0.7 until 12-11, now full: jams) |
 | `M0_DIRECTION` / `M3_DIRECTION` / `M1_DIRECTION` | REVERSE | Flip if a wheel pushes the wrong way (`M3` is a guess) |
 
 ## Shooter ([[Shooter]])
@@ -33,15 +33,15 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 ## Ball arm ([[Arm Servos sL sR]])
 | Constant | Value | What it does |
 |---|---|---|
-| `ARM_UP` / `ARM_DOWN` | 0.4 / 0.08 | The two CROSS positions, in sR numbers (UP = at START; DOWN team-set to 0.08 in early December) |
+| `ARM_UP` / `ARM_DOWN` | 0.59 / 0.14 | The two CROSS positions, in sR numbers (UP = at START). Team-set in Android Studio (found on disk 2026-12-11; were 0.4 / 0.08) |
 | `ARM_DOWN_RUNS_INTAKE` / `ARM_DOWN_INTAKE_POWER` | true / 0.7 | Arm DOWN = the intake (`m0`) spins by itself at this power (2026-12-07) |
-| `ARM_SL_OFFSET` | 0.03 | sL gets sR + this, so both are in sync (from Servo Test) |
+| `ARM_SL_OFFSET` | 0.14 | sL gets sR + this, so both are in sync (team-set, found on disk 2026-12-11; was 0.03 from Servo Test) |
 | `ARM_SL_REVERSED` / `ARM_SR_REVERSED` | true / false | They face each other, so sL turns the other way |
 
 ## Camera pitch ([[Camera Servos s2L s2R]])
 | Constant | Value | What it does |
 |---|---|---|
-| `CAMERA_DOWN` / `CAMERA_UP` | 0.0 / 0.30 | The two CIRCLE positions, in s2R numbers (DOWN = at START). UP: 0.4 too far up → 0.24 not far enough → 0.30 (2026-12-07) |
+| `CAMERA_DOWN` / `CAMERA_UP` | 0.0 / 0.27 | The two CIRCLE positions, in s2R numbers (DOWN = at START). UP: 0.4 too far up → 0.24 not far enough → 0.30 (2026-12-07) → 0.27 (2026-12-11, BRIO camera, 0.30 looked too far up). Main + Main Auto |
 | `CAMERA_S2L_OFFSET` | 0.03 | s2L gets s2R + this (in sync at s2R 0.10 = s2L 0.13) |
 | `CAMERA_S2L_REVERSED` / `CAMERA_S2R_REVERSED` | true / false | They face each other, so s2L turns the other way |
 
@@ -98,6 +98,9 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | `HOME_TURN_KP` / `KD` / `KS` / `MAX` | 0.012 / 0.0008 / 0.08 / 0.5 | The same for turning back to the INIT heading (per degree, per deg/s) |
 | `HOME_DONE_CM` / `HOME_DONE_DEG` | 1.5 / 1.5 | Arrived when this close, this straight and (almost) standing still |
 | `CAMERA_LIVE_VIEW` | false | Camera preview on the Control Hub's HDMI (costs processor time; the DS camera stream is separate) |
+| `CameraAutoExposure.PICTURE_ROTATE_180` / `PICTURE_MIRROR` | true / false | Turns the camera picture 180° (BRIO mounted upside down, 2026-12-11), before the tag finder and the DS stream |
+| `CameraAutoExposure.CLIP_LEVEL` / `MAX_CLIPPED_SHARE` | 235 / 0.75 | Pixels this bright (window, lamp) are left out of the brightness measurement; only if more than 75 % of the picture is that bright does it darken (2026-12-11) |
+| `CameraAutoExposure.TARGET_BRIGHTNESS` / `MAX_EXPOSURE_MS` / `PICTURE_GAMMA` | 115 / 25 / 2.0 | Wanted median brightness; longest exposure before gain is used; JPEG curve used to size each step |
 
 ## Auto shooting, start positions, field position (Main TeleOp, 2026-12-07j, see [[Auto Shooting]])
 | Constant | Value | What it does |
@@ -105,11 +108,13 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | `FAST_SPEED` / `PRECISE_SPEED` / `START_IN_FAST` | 1.0 / 0.5 / true | Stick power in SPEED 2 (RB) / precise (LB); the match starts in SPEED 2 |
 | `INTAKE_ON_AT_START` / `CAMERA_UP_AT_START` | true / true | Pickup spins and the camera is UP from START |
 | `ARM_DOWN_RUNS_INTAKE` | false | Arm DOWN no longer starts the intake (it spins anyway) |
-| `SHOOT_SECONDS` | 5.0 | How long one shooting sequence feeds (RT and DPAD UP) |
+| `SHOOT_SECONDS` | 5.0 | How long one AUTOMATIC shooting (RT) feeds. DPAD UP has no time limit since 2026-12-11 (on until DPAD UP again) |
+| `FLUSH_POWER` | -1.0 | DPAD DOWN held: all three intake stages backwards (2026-12-11) |
+| `SHOOTER_NO_SPEED_SECONDS` / `SHOOTER_ENCODER_BACK_SHARE` | 1.0 / 0.3 | Shooter speed must read under 10 % of the goal this long in a row before it switches to plain power; reads 30 % again = speed control back (2026-12-11 fix) |
 | `START_NAMES` / `START_X_CM` / `START_Y_CM` / `START_HEADING_DEG` | 4 positions | Start positions (LB / RB at INIT); assume an 18 in robot, **measure ours** |
 | `START_DEFAULT_INDEX` | 2 | PIROS 1 shown first |
 | `RED_DRIVER_FORWARD_DEG` / `BLUE_DRIVER_FORWARD_DEG` | 0 / 180 | "Away from the driver" on the field per alliance |
-| `SPOT_X_CM` / `SPOT_Y_CM` / `SPOT_AIM_DEG` | 4 spots | Shooting spots (one per HIVE cell); red audience (57, 81) / 38° since 2026-12-10 (team's drawing), the others point / mirror images: **measure** |
+| `SPOT_X_CM` / `SPOT_Y_CM` / `SPOT_AIM_DEG` | 4 spots | Shooting spots (one per HIVE cell); red audience **(65, 68) / 45°** (the first spot; team chose it again on 2026-12-11 after trying (57, 81) / 38° and (37, 60) / 34°), the others point / mirror images: **measure** |
 | `SHOOTER_DIRECTION_DEG` | 0 | Which side the balls leave (0 = front / intake side, 180 = back): **check** |
 | `SHOOT_ARRIVE_CM` / `SHOOT_ARRIVE_DEG` | 2.0 / 1.5 | At the spot when this close / straight and still |
 | `PUSHED_CM` / `PUSHED_DEG` | 5.0 / 3.0 | Pushed this far while feeding = pause and drive back |

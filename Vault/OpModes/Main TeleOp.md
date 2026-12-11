@@ -2,7 +2,7 @@
 tags: [opmode, main, competition]
 file: TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Final/MainTeleOp.java
 ds-name: Main TeleOp
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 # Main TeleOp
 
@@ -16,7 +16,7 @@ updated: 2026-12-08
 
 ## What's in it
 1. **Driving:** [[Field-Centric Drive]] (always on) + [[Heading Hold]] (always on) + [[Point Turning]] (TRIANGLE). The heading comes from the **Pinpoint's gyro** since 2026-12-07 (`HEADING_FROM_PINPOINT`; the REV [[IMU]] only if the Pinpoint is missing). Since 2026-12-07j: "away from the driver" from the chosen start position's alliance, and **speed modes** (RB = SPEED 2 full power, LB = precise, half).
-2. **[[Intake]]:** stage 1 (`m0`) spins all the time from START (DPAD DOWN = off / on). DPAD UP = shoot right here for 5 s (all 3 stages), then back to pickup.
+2. **[[Intake]]:** stage 1 (`m0`) spins all the time from START. DPAD UP = shoot right here (all 3 stages) until DPAD UP again (since 2026-12-11; was 5 s). **DPAD DOWN held = flush** (all 3 stages backwards, since 2026-12-11). ([[Position Hold]] was tried on 2026-12-11 and removed.)
 3. **[[Auto Shooting]] (2026-12-07j):** RIGHT TRIGGER = drive to the nearest shooting spot, turn, feed 5 s, back to pickup; pushed away = pause, drive back, finish; LEFT TRIGGER = cancel. Since 2026-12-08 it stops by itself ("RUNAWAY STOP") if it drives AWAY from the spot, and no camera fix changes the position.
 4. **[[Shooter]]:** holds 2550 rpm the whole match from START (the bumper adjustment is commented out). Since 2026-12-07k with Main's own controller: soft start 3.5 s, then aggressive. (The +0.1-per-loop power ramp for the other motors was removed on 2026-12-08: driving felt laggy.)
 5. **Ball arm ([[Arm Servos sL sR]]):** CROSS switches the arm UP ↔ DOWN, both servos together. (Arm DOWN no longer starts the intake since 2026-12-07j, it spins anyway.)

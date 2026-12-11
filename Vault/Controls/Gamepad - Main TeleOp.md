@@ -1,6 +1,6 @@
 ---
 tags: [controls, main]
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 # Gamepad - Main TeleOp
 
@@ -30,14 +30,14 @@ With `PC_GAMEPAD` = true (in `Final/MainTeleOp.java`), a gamepad plugged into th
 | **LEFT BUMPER** | Precise: the sticks give at most half power (0 .. 0.5) | Long buzz |
 | **RIGHT TRIGGER** | **Automatic shooting**: drive to the nearest shooting spot, turn, feed 5 s, back to pickup. Stops by itself ("RUNAWAY STOP", long buzz) if it drives 30 cm AWAY from the spot (since 2026-12-08) | [[Auto Shooting]]. Sticks do nothing while it runs. Pushed away = pauses, drives back, finishes |
 | **LEFT TRIGGER** | Cancel the shooting (automatic or DPAD UP) | Any time |
-| **OPTIONS** (hold) | Heading reset: current direction = new "forward" | Point the robot away from you first. Only changes the driving's "forward"; the field position is not touched |
+| **OPTIONS** | Heading reset: point the robot straight **away from you** (the way you look onto the field), press OPTIONS: that is the new "forward" for the left stick and POINT turning | Short buzz. You don't need to know how the robot started. Only the driving's "forward" changes; the field position / automatic shooting are not touched. **Fixed 2026-12-11**: it did nothing since 12-08 while `PC_GAMEPAD` was on (Panels dropped the button) |
 | **TRIANGLE** | Switch right stick NORMAL ↔ POINT | Short buzz = POINT, long buzz = NORMAL |
 | **CROSS ✕** | Ball arm UP ↔ DOWN ([[Arm Servos sL sR]]) | UP at START. Since 2026-12-07j the arm no longer starts the intake (it spins all the time anyway, `ARM_DOWN_RUNS_INTAKE` false) |
-| **CIRCLE ○** | Camera DOWN ↔ UP (`CAMERA_UP` 0.30) ([[Camera Servos s2L s2R]]) | **UP at START** since 2026-12-07j (AprilTags) |
+| **CIRCLE ○** | Camera DOWN ↔ UP (`CAMERA_UP` 0.27 since 2026-12-11, was 0.30) ([[Camera Servos s2L s2R]]) | **UP at START** since 2026-12-07j (AprilTags) |
 | **HOME (PS)**, camera DOWN | Nothing (the [[Ball Grab]] moved to [[Secondary TeleOp]] on 2026-12-07) | |
 | **HOME (PS)**, camera UP | [[AprilTag Aim]] on / off: turns to face the tags, never drives to them | Left stick still drives; right stick or CIRCLE stops it. Ignored during auto shooting |
-| **DPAD DOWN** | Pickup off / on: [[Intake]] stage 1 only (`m0`) | **On from START** since 2026-12-07j. Does nothing while shooting |
-| **DPAD UP** | Shoot right here: all 3 intake stages feed the [[Shooter]] for 5 s, then back to pickup | No driving (backup if the odometry is broken). DPAD UP again or LT = stop early |
+| **DPAD DOWN** (hold) | **FLUSH**: all 3 [[Intake]] stages spin **backwards at full power** (unjam). Let go = back to normal | Since 2026-12-11. The [[Shooter]] is not touched. Wins over shooting while held. (The pickup can no longer be switched off: stage 1 `m0` spins from START all match) |
+| **DPAD UP** | Shoot right here: all 3 intake stages feed the [[Shooter]], **ON until DPAD UP is pressed again** (or LT), then back to pickup | Since 2026-12-11 (was: stopped by itself after 5 s). No driving (backup if the odometry is broken) |
 | *(nothing)* | [[Shooter]] spins at 2550 rpm (`SHOOTER_RPM`) from START | Automatic |
 | **SQUARE** | **Temporary:** drive back to the start position by [[Odometry Pods\|odometry]] | SQUARE again or a stick stops it. Buzz: long = odometry not ready, short = arrived. Tune it with [[Go Home Tuner]]. Ignored during auto shooting |
 
@@ -45,6 +45,6 @@ With `PC_GAMEPAD` = true (in `Final/MainTeleOp.java`), a gamepad plugged into th
 DPAD LEFT, DPAD RIGHT, touchpad, SHARE. (The bumpers' old rpm adjustment `RPM_ADJUST` is commented out; the bumpers are now the speed modes.)
 
 ## Telemetry (DS screen)
-**loop** speed, **shooter** rpm / target / AT SPEED, **auto shoot** (step, spot, cm / deg off, seconds fed), **speed** mode, **AprilTag aim** + one line per tag group in view (camera UP: distance / bearing / tag yaw, see [[AprilTag Aim]]), **start** position, **field pos (Pedro)** (field X / Y / heading, since 2026-12-08), **pods since reset** (each pod in cm + counts), **gyro calibration** (OK, or "the robot MOVED": press TRIANGLE during INIT with the robot still), **go home** state. During INIT: the start position choice and the odometry. All other lines are commented out (`TELEMETRY_OFF` in the code).
+**loop** speed, **shooter** rpm / target / AT SPEED, **auto shoot** (step, spot, cm / deg off, seconds fed), **speed** mode, **intake** (only while flushing), **AprilTag aim** + one line per tag group in view (camera UP: distance / bearing / tag yaw, see [[AprilTag Aim]]), **start** position, **field pos (Pedro)** (field X / Y / heading, since 2026-12-08), **pods since reset** (each pod in cm + counts), **gyro calibration** (OK, or "the robot MOVED": press TRIANGLE during INIT with the robot still), **go home** state. During INIT: the start position choice and the odometry. All other lines are commented out (`TELEMETRY_OFF` in the code).
 
 Other OpModes: [[Gamepad - Other OpModes]]

@@ -43,7 +43,7 @@ import java.util.Set;
 //                          only the odometry is used.
 //
 // WHAT "Auto kamerával" DOES (the team's drawing of 2026-12-10, red side, start PIROS 1 = B1):
-//   1) Drives to the first shooting spot (red: (57, 81) cm, 38 deg, new spot since 2026-12-10h) and shoots into the
+//   1) Drives to the first shooting spot (red: (65, 68) cm, 45 deg, the team's first spot, again since 2026-12-11) and shoots into the
 //      HIVE cell that starts tipped UP (FIRST_CELL: red C3, blue D4).
 //   2) TIP CHECK with the camera: after the shot it watches that cell's AprilTag group. If it can't see the tags any
 //      more, the HIVE has tipped over (that cell went down, the other one is up now).
@@ -122,12 +122,12 @@ public class MainAuto extends LinearOpMode {
     static final double ARM_UP = 0.59;
     static final double ARM_DOWN = 0.14;
     static final double CAMERA_S2L_OFFSET = 0.03;
-    static final double CAMERA_UP = 0.30;
+    static final double CAMERA_UP = 0.27;   // same as Main (0.30 until 2026-12-11: looked too far up)
 
     static final double INTAKE_POWER = 0.7;     // m0 while collecting
     static final double M0_SHOOT_POWER = 0.7;   // feeding the shooter: all three stages
-    static final double M3_SHOOT_POWER = 0.7;
-    static final double M1_SHOOT_POWER = 0.7;   // 0.5 until 2026-12-10 (team: all three 0.7)
+    static final double M3_SHOOT_POWER = 1.0;   // full power since 2026-12-11 (balls jammed side by side at 0.7)
+    static final double M1_SHOOT_POWER = 1.0;   // 0.5 until 12-10, 0.7 until 12-11, now full (same as Main)
     static final DcMotorSimple.Direction M0_DIRECTION = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction M3_DIRECTION = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction M1_DIRECTION = DcMotorSimple.Direction.REVERSE;
@@ -167,9 +167,10 @@ public class MainAuto extends LinearOpMode {
     static final String[] SPOT_NAMES = {"red, audience cell (C3)", "red, far cell (C4)",
             "blue, audience cell (D3)", "blue, far cell (D4)"};
     // 2026-12-10h: new spot from the team's drawing (red audience (57, 81) / 38 deg, was (65, 68) / 45 deg).
-    static final double[] SPOT_X_CM = {57, 57, 308.76, 308.76};
-    static final double[] SPOT_Y_CM = {81, 284.76, 81, 284.76};
-    static final double[] SPOT_AIM_DEG = {38, -38, 142, -142};
+    // 2026-12-11: after trying (37, 60) / 34 deg too, the team chose the FIRST spot again: (65, 68) / 45 deg.
+    static final double[] SPOT_X_CM = {65, 65, 300.8, 300.8};
+    static final double[] SPOT_Y_CM = {68, 297.8, 68, 297.8};
+    static final double[] SPOT_AIM_DEG = {45, -45, 135, -135};
     // The AprilTag group under each cell (same index): the tip check watches these.
     static final String[] SPOT_TAG_GROUP = {"RED AUDIENCE", "RED SCORING", "BLUE AUDIENCE", "BLUE SCORING"};
     // Which way the balls leave the robot, from its FRONT (0 = over the front, 180 = over the back).

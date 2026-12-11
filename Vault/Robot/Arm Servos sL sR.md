@@ -1,6 +1,6 @@
 ---
 tags: [robot, hardware, servo, untested]
-updated: 2026-11-30
+updated: 2026-12-11
 ---
 # Arm Servos sL sR
 
@@ -30,7 +30,7 @@ DS config type: **"Servo"**.
 - Positions in sync: first (2026-11-27) sR 0 = sL 0.09; **new (2026-11-30): sR 0.07 = sL 0.10**, so sL always gets sR + 0.03 (`ARM_SL_OFFSET`).
 
 ## In Main TeleOp (since 2026-11-27, untested)
-- **CROSS** switches the arm: **UP** = `ARM_UP` 0.4 (rest position, at START) ↔ **DOWN** = `ARM_DOWN` 0.08 (leaned down; team-set, first 0 on 2026-11-30).
+- **CROSS** switches the arm: **UP** = `ARM_UP` 0.4 (rest position, at START) ↔ **DOWN** = `ARM_DOWN` 0.08 (leaned down; team-set, first 0 on 2026-11-30). **Found on disk 2026-12-11 (team-set in Android Studio): `ARM_UP` 0.59, `ARM_DOWN` 0.14, `ARM_SL_OFFSET` 0.14.**
 - **Arm DOWN = intake (2026-12-07):** while the arm is DOWN, the [[Intake]] (`m0`) spins by itself at 0.7 (`ARM_DOWN_INTAKE_POWER`). Arm UP = back to what DPAD DOWN had set. Shooting always wins. The arm is used for balls and for collecting pollen from the flower. **From the floor it is not needed** (team, 2026-12-10): there only `m0`, the outermost intake stage at the front, spins inward and the arm stays UP (see [[Main Auto]]'s corner pickup).
 - Both servos always move together (sR = the number, sL = the number + 0.03). Tune `ARM_DOWN` if DOWN is too far or not far enough.
 - **2026-11-30:** first UP was 0.07 and DOWN 0.557, but DOWN went the wrong way. After measuring in Servo Test the team set UP 0.4, DOWN 0 (DOWN = lower numbers).

@@ -1,6 +1,6 @@
 ---
 tags: [robot, hardware, intake, untested]
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 # Intake
 
@@ -14,11 +14,11 @@ flowchart LR
     S3 --> SH["Shooter<br/>m2"]
 ```
 
-| Stage | Name | Direction constant | Pickup (DPAD DOWN) | Shooting (DPAD UP) |
+| Stage | Name | Direction constant | Pickup (all match) | Shooting (DPAD UP / RT) |
 |---|---|---|---|---|
 | 1st | `m0` | `M0_DIRECTION` = REVERSE | 0.7 (`INTAKE_POWER`) | 0.7 (`M0_SHOOT_POWER`) |
-| 2nd | `m3` | `M3_DIRECTION` = REVERSE (**a guess, check it**) | still | 0.7 (`M3_SHOOT_POWER`) |
-| 3rd | `m1` | `M1_DIRECTION` = REVERSE | still | 0.7 (`M1_SHOOT_POWER`, was 0.5 until 2026-12-10) |
+| 2nd | `m3` | `M3_DIRECTION` = REVERSE (**a guess, check it**) | still | **1.0** (`M3_SHOOT_POWER`, 0.7 until 2026-12-11) |
+| 3rd | `m1` | `M1_DIRECTION` = REVERSE | still | **1.0** (`M1_SHOOT_POWER`, 0.5 until 12-10, 0.7 until 12-11) |
 
 - **Pickup**: **only stage 1** (`m0`) pulls balls in (since 2026-11-30). Stages 2 and 3 stay still, so balls don't go further yet.
 - **Shooting**: all three feed the balls into the shooter, steadily, until DPAD UP again. Each stage has its own power (table above).
@@ -38,5 +38,7 @@ flowchart LR
 - 2026-12-07 (later): m3 during pickup was not good → back to pickup = only `m0`. Shooting: `m0` 0.5, `m3` 0.5, `m1` 0.3.
 - 2026-12-07 (later): the team set the shooting powers in Android Studio to `m0` 0.7, `m3` 0.7, `m1` 0.5.
 - 2026-12-07 (later): arm DOWN runs the pickup (`m0` 0.7).
+- 2026-12-11: the team found that two balls side by side can jam the stages and 0.7 can't push them through, so `m3` and `m1` feed at **full power (1.0)** while shooting (`m0` stays 0.7). Main + both autos.
+- 2026-12-11 (later): **DPAD UP** feeds until DPAD UP is pressed again (no 5 s limit). **DPAD DOWN held = FLUSH**: all three stages backwards at full power (`FLUSH_POWER` -1.0), let go = normal; the pickup off / on toggle on DPAD DOWN is gone (`m0` spins all match).
 
 Related: [[Gamepad - Main TeleOp]], [[Main TeleOp]], [[Robot Test Checklist]]
