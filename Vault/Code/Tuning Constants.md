@@ -24,7 +24,8 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | `SHOOTER_SPINUP_S` | 3.5 | Soft start: 0 → target rpm in this many seconds (since 2026-12-07k our own controller; the hub PIDF P 150 / I 5 / D 0 is gone) |
 | `SHOOTER_KF` | 1/6000 | Feedforward power per rpm at 12 V (corrected for the battery voltage) |
 | `SHOOTER_SOFT_KP` / `SOFT_KI` | 0.0005 / 0.0005 | Gentle gains during the soft start |
-| `SHOOTER_HARD_KP` / `HARD_KI` | 0.003 / 0.002 | Aggressive gains after the first time at speed (100 rpm under → +0.3 power) |
+| `SHOOTER_HOLD_KP` / `HOLD_KI` | 0.0015 / 0.001 | Between shots (2026-12-11, first guess): keep ±50 rpm without jerking. Knocks = lower KP; drifts = raise KI |
+| `SHOOTER_HARD_KP` / `HARD_KI` | 0.003 / 0.002 | Aggressive gains, ONLY while the balls are fed since 2026-12-11 (100 rpm under → +0.3 power) |
 | `SHOOTER_FULL_POWER_BELOW_RPM` | 100 | Aggressive: this much too slow = full power |
 | `SHOOTER_I_LIMIT` | 0.3 | The I part never adds / takes more power than this |
 | `M2_DIRECTION` | REVERSE | Check it |
@@ -108,7 +109,7 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | `FAST_SPEED` / `PRECISE_SPEED` / `START_IN_FAST` | 1.0 / 0.5 / true | Stick power in SPEED 2 (RB) / precise (LB); the match starts in SPEED 2 |
 | `INTAKE_ON_AT_START` / `CAMERA_UP_AT_START` | true / true | Pickup spins and the camera is UP from START |
 | `ARM_DOWN_RUNS_INTAKE` | false | Arm DOWN no longer starts the intake (it spins anyway) |
-| `SHOOT_SECONDS` | 5.0 | How long one AUTOMATIC shooting (RT) feeds. DPAD UP has no time limit since 2026-12-11 (on until DPAD UP again) |
+| `SHOOT_SECONDS` | 2.0 (5.0 until 2026-12-11; autos 4.0) | How long one AUTOMATIC shooting (RT) feeds. DPAD UP has no time limit since 2026-12-11 (on until DPAD UP again) |
 | `FLUSH_POWER` | -1.0 | DPAD DOWN held: all three intake stages backwards (2026-12-11) |
 | `SHOOTER_NO_SPEED_SECONDS` / `SHOOTER_ENCODER_BACK_SHARE` | 1.0 / 0.3 | Shooter speed must read under 10 % of the goal this long in a row before it switches to plain power; reads 30 % again = speed control back (2026-12-11 fix) |
 | `START_NAMES` / `START_X_CM` / `START_Y_CM` / `START_HEADING_DEG` | 4 positions | Start positions (LB / RB at INIT); assume an 18 in robot, **measure ours** |

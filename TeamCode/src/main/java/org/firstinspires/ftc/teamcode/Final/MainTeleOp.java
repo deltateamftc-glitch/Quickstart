@@ -50,12 +50,13 @@ import java.util.List;
 //      HOLD DPAD DOWN = FLUSH: all three stages spin BACKWARDS at full power (unjam); let go = back to normal
 //      (2026-12-11; DPAD DOWN no longer switches the pickup off).
 //      AUTOMATIC SHOOTING (2026-12-07): RIGHT TRIGGER = the robot drives to the nearest shooting spot of our alliance,
-//      turns to the shooting angle and feeds the balls for SHOOT_SECONDS (5 s), then goes back to collecting by
+//      turns to the shooting angle and feeds the balls for SHOOT_SECONDS (2 s since 2026-12-11; was 5 s), then goes back to collecting by
 //      itself. While it stands there, the AprilTags give a position fix that is SAVED for the next shot. Pushed away (> 5 cm or > 3 deg) = feeding pauses, it drives back,
 //      then finishes. LEFT TRIGGER cancels it any time. DPAD UP = feeding right where the robot is, ON until DPAD UP
 //      is pressed again (since 2026-12-11; was 5 s) (backup if the odometry is broken).
 //   3) Shooter (one motor, m2) holds a constant speed from START until the end of the match: a soft start (3.5 s),
-//      then very aggressive (full power when more than 100 rpm too slow). The other motors get their power at once
+//      then a calm HOLD (+-50 rpm, no jerking) between shots, and very aggressive (full power when more than 100 rpm
+//      too slow) ONLY while the balls are fed (RT or DPAD UP; since 2026-12-11). The other motors get their power at once
 //      (the +0.1 per loop power ramp was removed on 2026-12-08: it made driving laggy).
 //   4) Ball arm (two servos, sL + sR, on the same arm): CROSS switches it between UP and DOWN.
 //   5) Camera pitch (two servos, s2L + s2R): CIRCLE tilts the webcam between DOWN and UP. Starts UP (AprilTags).
@@ -181,7 +182,7 @@ public class MainTeleOp extends LinearOpMode {
     static final double M3_SHOOT_POWER = 1.0;            // m3 (2nd stage) during shooting (0.7 until 2026-12-11)
     static final double M1_SHOOT_POWER = 1.0;            // m1 (3rd stage) during shooting (0.5 until 12-10, 0.7 until 12-11)
     static final boolean INTAKE_ON_AT_START = true;      // the pickup (m0) spins from START (2026-12-07j)
-    static final double SHOOT_SECONDS = 5.0;             // how long one AUTOMATIC shooting (RIGHT TRIGGER) feeds the balls
+    static final double SHOOT_SECONDS = 2.0;             // how long one AUTOMATIC shooting (RIGHT TRIGGER) feeds the balls (5 s until 2026-12-11)
     static final double FLUSH_POWER = -1.0;              // DPAD DOWN held: all three stages backwards, full power
     // If a wheel spins the wrong way, flip its direction here (FORWARD <-> REVERSE). Nothing else needs to change.
     static final DcMotorSimple.Direction M0_DIRECTION = DcMotorSimple.Direction.REVERSE;
@@ -192,13 +193,17 @@ public class MainTeleOp extends LinearOpMode {
     // One-shooter design since 2026-11-16 (there used to be two motors, m2 and m3).
     // REV UltraPlanetary motor with encoder. It spins the WHOLE match at the same speed (no sudden speed-ups that would
     // pull the battery down; the shooter is well balanced, so that is fine).
-    // Since 2026-12-07k OUR OWN speed controller does it (not the hub's PIDF any more), in two phases:
+    // Since 2026-12-07k OUR OWN speed controller does it (not the hub's PIDF any more), in three phases:
     //   1) SOFT START: after START the target speed grows slowly from 0 to SHOOTER_RPM in SHOOTER_SPINUP_S (3.5 s),
     //      with gentle gains (SHOOTER_SOFT_KP / KI): no big current at the start. The robot needs 2-3 s to reach the
     //      shooting spot anyway.
-    //   2) AGGRESSIVE (from the first time it reaches the speed, for the rest of the match): every ball takes energy out
-    //      of the flywheel, so it must get it back as fast as it can. More than SHOOTER_FULL_POWER_BELOW_RPM under the
-    //      target = FULL POWER (1.0); closer = big P + I (SHOOTER_HARD_KP / KI). It never brakes (power >= 0).
+    //   2) HOLD (since 2026-12-11; from the first time it reaches the speed, whenever NO balls are fed): medium gains
+    //      (SHOOTER_HOLD_KP / KI), no full-power jumps. Keeps the wheel within about +-50 rpm of SHOOTER_RPM, so it is
+    //      already at speed when a shot starts, but without the big P that jerked the motor (knocking sound).
+    //   3) AGGRESSIVE (since 2026-12-11 ONLY while the balls are fed: RIGHT TRIGGER feeding or DPAD UP; before that it
+    //      was the whole match): every ball takes energy out of the flywheel, so it must get it back as fast as it can.
+    //      More than SHOOTER_FULL_POWER_BELOW_RPM under the target = FULL POWER (1.0); closer = big P + I
+    //      (SHOOTER_HARD_KP / KI). It never brakes (power >= 0).
     //   Power = feedforward (SHOOTER_KF x target rpm, corrected for the battery voltage) + P x error + I x summed error.
     //   The I part is what really holds the speed (without it the wheel would sit a bit under the target).
     // true = the shooter wheels just run at full power (1.0) from START (still with the soft start), no speed control.
@@ -222,8 +227,12 @@ public class MainTeleOp extends LinearOpMode {
     static final double SHOOTER_KF = 1.0 / MOTOR_MAX_RPM; // power per rpm of target, at 12 V (the I part adds the rest)
     static final double SHOOTER_SOFT_KP = 0.0005;         // soft start: power per rpm under the target (100 rpm -> 0.05)
     static final double SHOOTER_SOFT_KI = 0.0005;         // soft start: power per rpm x second
-    static final double SHOOTER_HARD_KP = 0.003;          // aggressive: 100 rpm under -> +0.3 power
-    static final double SHOOTER_HARD_KI = 0.002;          // aggressive: power per rpm x second
+    // Between shots (2026-12-11, first guess): 50 rpm under -> +0.075 power. Still knocks = lower HOLD_KP;
+    // drifts more than 50 rpm from the target = raise HOLD_KI a little.
+    static final double SHOOTER_HOLD_KP = 0.0015;         // hold: power per rpm under the target
+    static final double SHOOTER_HOLD_KI = 0.001;          // hold: power per rpm x second
+    static final double SHOOTER_HARD_KP = 0.003;          // aggressive (only while feeding): 100 rpm under -> +0.3 power
+    static final double SHOOTER_HARD_KI = 0.002;          // aggressive (only while feeding): power per rpm x second
     static final double SHOOTER_FULL_POWER_BELOW_RPM = 100; // aggressive: this much under the target = full power
     static final double SHOOTER_I_LIMIT = 0.3;            // the I part never adds / takes more than this much power
     static final double SHOOTER_VOLTAGE_READ_S = 0.5;     // battery voltage read this often (each read costs time)
@@ -526,7 +535,7 @@ public class MainTeleOp extends LinearOpMode {
             shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         }
         double[] shooterI = new double[shooters.length];        // the I part (power) of each shooter motor
-        boolean shooterAggressive = false;   // false = soft start, true = aggressive (from the first time at speed)
+        boolean shooterSpunUp = false;   // false = soft start, true = spun up (hold between shots, aggressive while feeding)
         // Battery voltage, for the feedforward (a weaker battery needs more power for the same speed).
         VoltageSensor battery = hardwareMap.voltageSensor.iterator().hasNext()
                 ? hardwareMap.voltageSensor.iterator().next() : null;
@@ -872,7 +881,10 @@ public class MainTeleOp extends LinearOpMode {
             //         gamepad1.rumble(200);   // already at the lowest / highest allowed speed            // RPM_ADJUST
             //     }                                                                                       // RPM_ADJUST
             // }                                                                                           // RPM_ADJUST
-            // Our speed controller (2026-12-07k): soft start, then aggressive (see SHOOTER_SPINUP_S at the top).
+            // Our speed controller (2026-12-07k): soft start, then HOLD between shots and AGGRESSIVE only while the
+            // balls are fed (2026-12-11, see SHOOTER_SPINUP_S at the top). The feeding state is the one the intake
+            // code further down set in the previous loop (a few ms old).
+            boolean shooterShooting = intakeState == IntakeState.SHOOTING || shot == ShotState.FEEDING;
             long shooterNow = System.nanoTime();
             double shooterDt = Math.min(0.1, (shooterNow - lastShooterNanos) / 1e9);
             lastShooterNanos = shooterNow;
@@ -920,11 +932,11 @@ public class MainTeleOp extends LinearOpMode {
                 } else {
                     double errorRpm = shooterGoalRpm - shooterRpm[i];      // + = too slow
                     double feedforward = SHOOTER_KF * shooterGoalRpm * SHOOTER_GEAR_RATIO * voltageFix;
-                    if (shooterAggressive && errorRpm > SHOOTER_FULL_POWER_BELOW_RPM) {
+                    if (shooterShooting && errorRpm > SHOOTER_FULL_POWER_BELOW_RPM) {
                         power = 1.0;   // a ball took energy out: everything the motor has (I part waits meanwhile)
                     } else {
-                        double kp = shooterAggressive ? SHOOTER_HARD_KP : SHOOTER_SOFT_KP;
-                        double ki = shooterAggressive ? SHOOTER_HARD_KI : SHOOTER_SOFT_KI;
+                        double kp = shooterShooting ? SHOOTER_HARD_KP : shooterSpunUp ? SHOOTER_HOLD_KP : SHOOTER_SOFT_KP;
+                        double ki = shooterShooting ? SHOOTER_HARD_KI : shooterSpunUp ? SHOOTER_HOLD_KI : SHOOTER_SOFT_KI;
                         shooterI[i] = Range.clip(shooterI[i] + ki * errorRpm * shooterDt, -SHOOTER_I_LIMIT, SHOOTER_I_LIMIT);
                         power = feedforward + kp * errorRpm + shooterI[i];
                     }
@@ -935,11 +947,11 @@ public class MainTeleOp extends LinearOpMode {
                     shooterAtSpeed = false;
                 }
             }
-            // From the first time it reaches the full speed: aggressive for the rest of the match
+            // From the first time it reaches the full speed: soft start over, HOLD gains from now on
             // (3 s after the soft start at the latest, in case it never gets quite there with the gentle gains).
-            if (!shooterAggressive && spinupShare >= 1.0
+            if (!shooterSpunUp && spinupShare >= 1.0
                     && (shooterAtSpeed || shooterTimer.seconds() > SHOOTER_SPINUP_S + 3.0)) {
-                shooterAggressive = true;
+                shooterSpunUp = true;
             }
 
             double rightX = pad.right_stick_x;
@@ -1277,7 +1289,8 @@ public class MainTeleOp extends LinearOpMode {
             } else {
                 shooterText.append(String.format("target %.0f  %s  [%s]", shooterTargetRpm,
                         shooterAtSpeed ? "AT SPEED" : "spinning up / recovering",
-                        shooterAggressive ? "aggressive" : String.format("soft start %.0f rpm", shooterGoalRpm)));
+                        shooterShooting ? "shooting: aggressive"
+                                : shooterSpunUp ? "hold" : String.format("soft start %.0f rpm", shooterGoalRpm)));
                 // if (RPM_ADJUST_ENABLED) {                                                                                 // RPM_ADJUST
                 //     shooterText.append("  (LB = -" + (int) RPM_ADJUST_STEP + ", RB = +" + (int) RPM_ADJUST_STEP + ")");   // RPM_ADJUST
                 // }                                                                                                       // RPM_ADJUST

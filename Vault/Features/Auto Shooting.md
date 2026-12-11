@@ -10,7 +10,7 @@ In [[Main TeleOp]] since 2026-12-07j (untested on the robot). Code: `Final/MainT
 1. **Before INIT:** put the robot on one of the four start positions, then press INIT. During INIT, **LB / RB** choose that position on the DS (KÉK 1, KÉK 2, PIROS 1, PIROS 2). The robot must not move until START.
 2. In the match, drive close to the shooting spot (the robot picks the **nearest** spot of our alliance).
 3. **RIGHT TRIGGER** = everything else happens by itself (see below). **LEFT TRIGGER** = cancel at any time. The sticks do nothing while it runs.
-4. After 5 s of feeding it goes back to pickup by itself. Collect balls, RT again.
+4. After 2 s of feeding (5 s until 2026-12-11) it goes back to pickup by itself. Collect balls, RT again.
 
 ## What the robot does (steps, `ShotState`)
 ```mermaid
@@ -21,13 +21,13 @@ flowchart LR
   SPINUP -->|AT SPEED or 1 s| FEEDING
   FEEDING -->|pushed > 5 cm / 3 deg| RECOVERING
   RECOVERING -->|back at the spot| FEEDING
-  FEEDING -->|5 s fed| IDLE
+  FEEDING -->|2 s fed| IDLE
 ```
 - **DRIVING:** the go-home controller ([[Go Home Tuner]], `HOME_*` gains) drives to the spot and turns to the shooting angle, field coordinates. Arrived = 2 cm / 1.5° and still. Gives up after 5 s.
 - **SPINUP:** checks the shooter's AT SPEED (max 1 s). The shooter spins the whole match, so this only waits right after START (soft start) or right after the previous shot.
 - **RUNAWAY STOP (since 2026-12-08):** while DRIVING or RECOVERING it remembers the closest it got to the spot; 30 cm (`RUNAWAY_CM`) farther than that = stop + long buzz. That only happens when the odometry disagrees with how the robot really moves (a pod direction or the heading reversed). Before this, the robot shot way off and drove on forever.
 - (The AprilTag position fix during a shot was removed on 2026-12-08: nothing changes the position while the robot stands at the spot.)
-- **FEEDING:** m0 + m3 + m1 at the shooting powers ([[Intake]]), the controller keeps holding the spot. Only feeding time counts toward the 5 s.
+- **FEEDING:** m0 + m3 + m1 at the shooting powers ([[Intake]]), the controller keeps holding the spot. Only feeding time counts toward the 2 s. The shooter is aggressive only in this step (and DPAD UP), calm HOLD otherwise (2026-12-11).
 - **RECOVERING:** pushed away: m3 + m1 stop at once (no new ball leaves), it drives back, then feeds the rest. Gives up after 4 s.
 
 ## Field coordinates (ours)

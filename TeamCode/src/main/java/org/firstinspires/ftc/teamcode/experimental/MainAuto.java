@@ -97,7 +97,7 @@ public class MainAuto extends LinearOpMode {
     // Cells are counted in the RED view: 0 = the cell on our GARDEN's side (red C3 audience / blue D4 far), 1 = the
     // other one (red C4 / blue D3). Cell 0 starts tipped UP for both alliances (point-symmetric field).
     static final int FIRST_CELL = 0;
-    static final double SHOOT_SECONDS = 4.0;        // feeding time per shot (Main: 5 s)
+    static final double SHOOT_SECONDS = 2.0;        // feeding time per shot (4 s until 2026-12-11; Main: 2 s too)
     static final double SHOOTER_SPEED_WAIT_S = 3.0; // a shot waits at most this long for "AT SPEED" (the soft start
                                                     // takes 3.5 s, the first shot comes ~2 s after START)
     static final double PICKUP_WAIT_S = 1.0;        // stand in the corner this long (intake running)
@@ -147,6 +147,8 @@ public class MainAuto extends LinearOpMode {
     static final double SHOOTER_KF = 1.0 / MOTOR_MAX_RPM;
     static final double SHOOTER_SOFT_KP = 0.0005;
     static final double SHOOTER_SOFT_KI = 0.0005;
+    static final double SHOOTER_HOLD_KP = 0.0015;   // between shots (2026-12-11); aggressive only while feeding
+    static final double SHOOTER_HOLD_KI = 0.001;
     static final double SHOOTER_HARD_KP = 0.003;
     static final double SHOOTER_HARD_KI = 0.002;
     static final double SHOOTER_FULL_POWER_BELOW_RPM = 100;
@@ -509,7 +511,8 @@ public class MainAuto extends LinearOpMode {
         long lastShooterNanos = System.nanoTime();
         double batteryVolts = battery != null ? battery.getVoltage() : 12.0;
         double shooterI = 0;
-        boolean shooterAggressive = false;
+        boolean shooterSpunUp = false;    // soft start over: HOLD gains between shots
+        boolean shooterShooting = false;  // the balls were fed in the last loop: AGGRESSIVE gains (2026-12-11)
         boolean shooterNoEncoder = false;
 
         setServoPair(armL, armR, ARM_UP, ARM_SL_OFFSET);
@@ -556,7 +559,8 @@ public class MainAuto extends LinearOpMode {
                 groupsSeen = tagGroupsIn(fresh);
             }
 
-            // ------------------------------------------------ shooter speed controller (Main's, soft start + aggressive)
+            // ------------------------------------------------ shooter speed controller (Main's: soft start, HOLD between
+            // shots, AGGRESSIVE only while feeding; 2026-12-11)
             long shooterNow = System.nanoTime();
             double shooterDt = Math.min(0.1, (shooterNow - lastShooterNanos) / 1e9);
             lastShooterNanos = shooterNow;
@@ -578,11 +582,11 @@ public class MainAuto extends LinearOpMode {
                 shooterPower = feedforward;
             } else {
                 double errorRpm = shooterGoalRpm - shooterRpm;
-                if (shooterAggressive && errorRpm > SHOOTER_FULL_POWER_BELOW_RPM) {
+                if (shooterShooting && errorRpm > SHOOTER_FULL_POWER_BELOW_RPM) {
                     shooterPower = 1.0;
                 } else {
-                    double kp = shooterAggressive ? SHOOTER_HARD_KP : SHOOTER_SOFT_KP;
-                    double ki = shooterAggressive ? SHOOTER_HARD_KI : SHOOTER_SOFT_KI;
+                    double kp = shooterShooting ? SHOOTER_HARD_KP : shooterSpunUp ? SHOOTER_HOLD_KP : SHOOTER_SOFT_KP;
+                    double ki = shooterShooting ? SHOOTER_HARD_KI : shooterSpunUp ? SHOOTER_HOLD_KI : SHOOTER_SOFT_KI;
                     shooterI = Range.clip(shooterI + ki * errorRpm * shooterDt, -SHOOTER_I_LIMIT, SHOOTER_I_LIMIT);
                     shooterPower = feedforward + kp * errorRpm + shooterI;
                 }
@@ -590,9 +594,9 @@ public class MainAuto extends LinearOpMode {
             shooter.setPower(Range.clip(shooterPower, 0.0, 1.0));
             boolean shooterAtSpeed = !shooterNoEncoder
                     && Math.abs(shooterRpm - SHOOTER_RPM) <= SHOOTER_READY_TOLERANCE * SHOOTER_RPM;
-            if (!shooterAggressive && spinupShare >= 1.0
+            if (!shooterSpunUp && spinupShare >= 1.0
                     && (shooterAtSpeed || shooterTimer.seconds() > SHOOTER_SPINUP_S + 3.0)) {
-                shooterAggressive = true;
+                shooterSpunUp = true;
             }
 
             // ------------------------------------------------ the path, step by step
@@ -814,6 +818,7 @@ public class MainAuto extends LinearOpMode {
             }
 
             // ------------------------------------------------ intake / feeding
+            shooterShooting = feeding;   // the shooter controller uses it in the next loop (aggressive only while feeding)
             intake.setPower(feeding ? M0_SHOOT_POWER : (intakeOn && !pauseIntake) ? INTAKE_POWER : 0);
             intake2.setPower(feeding ? M3_SHOOT_POWER : 0);
             intake3.setPower(feeding ? M1_SHOOT_POWER : 0);
