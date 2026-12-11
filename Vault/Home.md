@@ -20,7 +20,8 @@ New here? Read [[Use This Vault]] first.
 - [[Main TeleOp]]: **the competition OpMode**
 - [[Secondary TeleOp]]: full copy of Main from 2026-12-07 (with the ball grab, full telemetry)
 - [[Test TeleOp]]: the test bench, new ideas go here first
-- [[Main Auto]]: **our autonomous** (30 s, untested), two versions: "Auto kamerával" (shoot, tip check, garden pollen, shoot again) and "Auto kamera nélkül" (shoot, garden pollen, park)
+- [[Main Auto]]: **our autonomous** (30 s, untested), two versions: "Auto kamerával" (shoot, garden pollen, tip check at the near spot, shoot near or far) and "Auto kamera nélkül" (shoot, garden pollen, park)
+- [[Tip Check Test]]: "Billenés kamera teszt", calibrates the auto's camera tip check (what the camera sees, with / without the intake shaking)
 - [[Ball Detect TeleOp]] · [[Odometry Test]] · [[Pinpoint Calibration]] · [[Go Home Tuner]] · [[Small Test OpModes]]
 
 ## Features

@@ -13,16 +13,22 @@ Two autonomous OpModes (30 s), group "Auto" (the Autonomous list), both untested
 | **"Auto kamerával"** | `experimental/MainAuto.java` | used for the tip check, second shot |
 | **"Auto kamera nélkül"** | `experimental/MainAutoNoCamera.java` (only `useCamera()` = false, everything else is MainAuto's) | **not opened at all**, odometry only |
 
-## "Auto kamerával" (red, start PIROS 1 = B1)
+## "Auto kamerával" (red, start PIROS 1 = B1, order since 2026-12-11b: shot → garden → tip check → shot)
 1. **First shot:** drives to the first shooting spot (red `SPOT` 0: **X 65, Y 68 cm, aim 45°** (the first spot; the team tried 57 / 81 / 38° and 37 / 60 / 34° and chose this one again on 2026-12-11)) and shoots for 4 s (`SHOOT_SECONDS`) into the HIVE cell that **starts tipped UP** (`FIRST_CELL` = 0: red C3, blue D4).
-2. **Tip check (camera):** 0.5 s after the shot (`TIP_CHECK_DELAY_S`) it watches that cell's AprilTag group for 1 s (`TIP_CHECK_S`). **Seen before / during the shot and gone now = the HIVE tipped**. **Never seen at all = "CAN'T TELL"**, counted as not tipped (same cell again).
+2. **Baseline look (since 2026-12-11b):** at the first spot, BEFORE feeding, the intake (`m0`) stops and the camera looks at that cell for up to 1 s (`BASELINE_LOOK_S`, after `TIP_SETTLE_S` 0.3 s). The cell is surely UP now, so this proves the camera CAN see its tags from there. It overlaps the shooter spin-up, so it costs almost no time. No tip check right after the shot any more (the HIVE needs ~3 s to tip).
 3. **GARDEN pollen (since 2026-12-10h):** per the game manual (10.3.1) the 4 pollen of our GARDEN stand **in a row along the audience wall**, starting in the A1 corner (the red GARDEN tape, 58 cm). So the robot no longer goes into the corner at 45°:
    - turns to 180° (intake toward the red wall) at (100, 50), past the end of the row,
    - goes down next to the audience wall (100, `GARDEN_ROW_Y` 24: its side ~1 cm from the wall),
    - drives **slowly along the row** (power 0.3, `GARDEN_SWEEP_POWER`) into the corner, at most 3.5 s (`GARDEN_SWEEP_S`), the front gently touching the red wall at the end,
    - waits 1 s (`PICKUP_WAIT_S`), then **backs out** the same way through (80, 30).
    Only `m0` (the front intake stage) spins; the arm stays UP.
-4. **Second shot:** **tipped** → up along the red wall (through X 52, Y 166 cm) to the far spot (`SPOT` 1: X 65, Y 297.8, aim −45°), shoots into C4. **Not tipped** → back to the first spot, same cell.
+4. **Tip check (since 2026-12-11b, the team's plan):** after the garden it drives to the **check spot** (`TIP_CHECK_X/Y/HEADING` = the near shooting spot (65, 68) / 45°, on the way to both spots), stands still, **stops the intake** (`m0` shakes the camera), waits `TIP_SETTLE_S` 0.3 s, then looks up to `TIP_LOOK_S` 1 s:
+   - near cell's tag group (RED AUDIENCE / BLUE SCORING) seen in `TIP_SEEN_FRAMES` 2 pictures → **not tipped → shoots right there** (stops looking at once);
+   - not seen, the camera sent ≥ `TIP_MIN_FRAMES` 5 pictures and the baseline saw the tags → **TIPPED → far spot**;
+   - camera not sending pictures, or never saw the tags even at the baseline (`TIP_NEED_BASELINE`) → **CAN'T TELL** → `TIP_CANT_TELL_SHOOTS_NEAR` (true = shoot near).
+   `TIP_ANY_GROUP_COUNTS` false = only the near cell's group counts (true = any tag group; risky: from the near spot the far cell C4 / a blue cell may be in view). Every result goes to the robot log (tag `MainAuto`).
+5. **Second shot:** **tipped** → up along the red wall (through X 52, Y 166 cm) to the far spot (`SPOT` 1: X 65, Y 297.8, aim −45°), shoots into C4. **Not tipped** → already at the near spot, same cell.
+- **Calibrate** with [[Tip Check Test]] ("Billenés kamera teszt").
 
 ## "Auto kamera nélkül"
 1. First shot (same as above), 2. GARDEN pollen (same as above), 3. **PARK:** through (52, 166) up along the red wall into our **LOADING ZONE**: stops at (35, 273), facing 180°. The red loading zone is 58.4 × 28 cm on the red wall, Y ~243-302 cm; the robot is 16 cm inside it, but its side stays 12 cm from the wall.

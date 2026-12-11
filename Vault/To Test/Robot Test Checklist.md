@@ -114,12 +114,13 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] DS: Autonomous list → "Auto kamerával" (was "Main Auto"), INIT, LB / RB = PIROS 1, robot at B1 facing away from the audience; telemetry shows the start, field pos and gyro OK
 - [ ] First on a free floor, robot can roll: watch it drive to the first spot, shoot, go to the corner, then the second spot. Any "STOPPED at step ..." line: write it down
 - [ ] At the first spot: does "tags seen" show RED AUDIENCE? If not, the camera can't see the cell from there (check `SHOOTER_DIRECTION_DEG` / camera angle)
-- [ ] Tip check: with the HIVE tipped by hand after the shot → "TIPPED", left alone → "not tipped"
+- [ ] **Tip check calibration (12-11b, [[Tip Check Test]])**: robot at the check spot (SQUARE), HIVE as at the start (C3 up): CIRCLE 3x with intake OFF, 3x with intake ON (CROSS), 1x with the shooter ON too → write down the result lines. Then tip the HIVE by hand (C4 up): CIRCLE 3x → must be NOT SEEN; write down which groups it still sees (C4 / blue?). If C3 is not seen at all: DPAD UP / DOWN until it is, write down the angle
+- [ ] Tip check in the auto (12-11b): HIVE left alone → "NOT tipped -> shoot here"; tipped by hand during the garden pickup → "TIPPED -> far spot"; never "CAN'T TELL"
 - [ ] Garden: does the intake (m0 only, arm UP) really pick up the pollen? Enough time (`PICKUP_WAIT_S`)?
 - [ ] Time: everything done within 30 s? (time line on the telemetry)
 - [ ] Blue (KÉK 1): the turned (point-symmetric) path
 - [ ] **Camera auto exposure** (Main + Main Auto, 2026-12-10): in INIT watch the DS Camera Stream: within 1-2 s the picture gets bright and not blue; telemetry "camera" brightness near 115. Point the camera at the lamps / window and away: it stays usable. Write down the "camera" line if it looks wrong
-- [ ] Main Auto at the first spot: "tags seen" shows RED AUDIENCE now; tip check says TIPPED / not tipped (not CAN'T TELL)
+- [ ] Main Auto at the first spot: "tip check" line says "baseline OK" (RED AUDIENCE seen with the intake paused)
 - [ ] Camera warning: start Main with the camera unplugged → after ~6 s the top line says "!! CAMERA NOT WORKING ..."; with the camera working the line is not there
 - [ ] (curve OFF since 12-10d) Camera stream colors normal again (not red); WB still OK. With a new webcam (C270): "camera" line shows exposure ms + gain, brightness near 115 even with a lamp in view
 - [x] (12-11) BRIO 105: exposure control works (team: "the exposure correction is good"; log: exposure 8.3 → 25 ms by itself)

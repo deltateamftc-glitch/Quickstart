@@ -14,6 +14,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
+import com.qualcomm.robotcore.util.RobotLog;
 
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
@@ -45,14 +46,22 @@ import java.util.Set;
 // WHAT "Auto kamerával" DOES (the team's drawing of 2026-12-10, red side, start PIROS 1 = B1):
 //   1) Drives to the first shooting spot (red: (65, 68) cm, 45 deg, the team's first spot, again since 2026-12-11) and shoots into the
 //      HIVE cell that starts tipped UP (FIRST_CELL: red C3, blue D4).
-//   2) TIP CHECK with the camera: after the shot it watches that cell's AprilTag group. If it can't see the tags any
-//      more, the HIVE has tipped over (that cell went down, the other one is up now).
-//   3) Picks up the 4 pollen of our GARDEN. Game manual 10.3.1: they stand in a LINE along the audience wall, starting
+//      Before feeding it LOOKS at that cell for up to BASELINE_LOOK_S with the intake (m0) stopped: the cell is
+//      surely UP now, so this proves the camera can see its tags from here ("baseline"). It mostly overlaps the
+//      shooter's spin-up wait, so it costs almost no time.
+//   2) Picks up the 4 pollen of our GARDEN. Game manual 10.3.1: they stand in a LINE along the audience wall, starting
 //      in the A1 corner (the red GARDEN tape, 58 cm long). So the robot does NOT go into the corner at 45 deg any more:
 //      it lines up with the row (intake toward the red wall, its side along the audience wall), drives slowly along
 //      the row into the corner, waits, and backs out the same way. Only m0 (the front intake stage) spins; arm UP.
+//   3) TIP CHECK (2026-12-11b, the team's new plan): NOT right after the shot any more (the HIVE needs ~3 s to tip and
+//      we can't stand there; also the later we look, the more likely an alliance partner has tipped it too). After the
+//      pickup it drives to the check spot (TIP_CHECK_*, = the near shooting spot, on the way to both spots), stands
+//      still, STOPS THE INTAKE (m0 shakes the camera), waits TIP_SETTLE_S, then looks for TIP_LOOK_S:
+//        tags of the near cell seen (TIP_SEEN_FRAMES pictures) = the near cell is still UP = shoots right here;
+//        not seen (and the camera worked + saw them at the baseline) = TIPPED = goes to the far spot;
+//        camera not working / never saw the tags at the baseline = CAN'T TELL = TIP_CANT_TELL_SHOOTS_NEAR.
 //   4) Shoots again: TIPPED = drives up along the red wall (the drawn line) to the far shooting spot and shoots into the
-//      far cell (C4), which is up now. NOT tipped = goes back to the first spot and shoots into the same cell again.
+//      far cell (C4), which is up now. NOT tipped = it is already at the near spot: shoots into the same cell again.
 //
 // WHAT "Auto kamera nélkül" DOES: 1) shoot, 3) garden pollen, then PARK: drives into our LOADING ZONE (game manual
 // 10.5.4: at least partly in it at the end of AUTO = 5 points, and LEAVE + PARK points count toward the SWARM ranking
@@ -77,7 +86,7 @@ import java.util.Set;
 @Autonomous(name = "Auto kamerával", group = "Auto", preselectTeleOp = "Main TeleOp")
 public class MainAuto extends LinearOpMode {
 
-    static final String CODE_VERSION = "MAIN AUTO 2026-12-10h: camera / no camera versions, garden row pickup, park, new spot";
+    static final String CODE_VERSION = "MAIN AUTO 2026-12-11b: tip check AFTER the pickup, at the near spot, intake paused";
 
     // true = "Auto kamerával" (tip check with the camera, second shot); MainAutoNoCamera returns false.
     protected boolean useCamera() {
@@ -91,8 +100,6 @@ public class MainAuto extends LinearOpMode {
     static final double SHOOT_SECONDS = 4.0;        // feeding time per shot (Main: 5 s)
     static final double SHOOTER_SPEED_WAIT_S = 3.0; // a shot waits at most this long for "AT SPEED" (the soft start
                                                     // takes 3.5 s, the first shot comes ~2 s after START)
-    static final double TIP_CHECK_DELAY_S = 0.5;    // after the shot: let the last ball land first...
-    static final double TIP_CHECK_S = 1.0;          // ...then watch the cell's tags this long. Not seen at all = TIPPED.
     static final double PICKUP_WAIT_S = 1.0;        // stand in the corner this long (intake running)
 
     // GARDEN pickup (red, written for the A1 corner), cm / deg (2026-12-10h). The 4 pollen (7.1 cm balls) stand in a
@@ -177,6 +184,28 @@ public class MainAuto extends LinearOpMode {
     // Same as Main's SHOOTER_DIRECTION_DEG (still unchecked there).
     static final double SHOOTER_DIRECTION_DEG = 0;
 
+    // ---------------------------------------------------------------- tip check (camera version, 2026-12-11b)
+    // UNCALIBRATED first guesses: measure them with "Billenés kamera teszt" (experimental/TipCheckTest).
+    // Where the robot stands while it looks (red; blue is turned 180 deg). = the near shooting spot (C3), facing the
+    // shooting direction. If the camera can't see the C3 tags from there, change these (e.g. the heading).
+    static final double TIP_CHECK_X = SPOT_X_CM[0];
+    static final double TIP_CHECK_Y = SPOT_Y_CM[0];
+    static final double TIP_CHECK_HEADING = SPOT_AIM_DEG[0] - SHOOTER_DIRECTION_DEG;
+    static final double TIP_SETTLE_S = 0.3;      // intake stopped + standing: wait this long for the shaking to stop
+    static final double TIP_LOOK_S = 1.0;        // then look this long (it stops early as soon as the tags are seen)
+    static final int TIP_SEEN_FRAMES = 2;        // "seen" = the tags were found in at least this many pictures
+    static final int TIP_MIN_FRAMES = 5;         // fewer new pictures than this while looking = camera stuck = CAN'T TELL
+    // false = only the near cell's own tag group counts (RED AUDIENCE for red, BLUE SCORING for blue).
+    // true  = ANY AprilTag group counts. Risky: from the near spot the camera may also see the far cell (C4, up after
+    //         the tip) or a blue cell, and then it would say "not tipped" although it is. Check with the test OpMode.
+    static final boolean TIP_ANY_GROUP_COUNTS = false;
+    // true = "not seen" only means TIPPED if the camera saw the tags at the first shot (proves it CAN see them from
+    // there). false = trust "not seen" anyway.
+    static final boolean TIP_NEED_BASELINE = true;
+    // CAN'T TELL (camera not working / never saw the tags): true = shoot at the near spot, false = go to the far spot.
+    static final boolean TIP_CANT_TELL_SHOOTS_NEAR = true;
+    static final double BASELINE_LOOK_S = 1.0;   // at the first shot: look at most this long (intake stopped)
+
     // Camera / AprilTags (copies of Main's).
     static final String WEBCAM_NAME = "Webcam 1";
     static final int CAMERA_WIDTH = 320;
@@ -193,7 +222,8 @@ public class MainAuto extends LinearOpMode {
     static final double RUNAWAY_CM = 30;              // see Main's RUNAWAY_CM
 
     // ---------------------------------------------------------------- the steps of the path
-    enum Kind { DRIVE, DRIVE_TO_SHOT, SHOOT, TIP_CHECK, WAIT, ARM, INTAKE }
+    // LOOK = the baseline look at the first shot; TIP_CHECK = the real decision after the pickup.
+    enum Kind { DRIVE, DRIVE_TO_SHOT, SHOOT, LOOK, TIP_CHECK, WAIT, ARM, INTAKE }
 
     static class Step {
         Kind kind;
@@ -237,7 +267,11 @@ public class MainAuto extends LinearOpMode {
     }
 
     void tipCheck() {
-        add(Kind.TIP_CHECK, "tip check (camera)");
+        add(Kind.TIP_CHECK, "tip check (camera, intake paused)");
+    }
+
+    void baselineLook() {
+        add(Kind.LOOK, "look at the cell (camera baseline, intake paused)").seconds = BASELINE_LOOK_S;
     }
 
     void waitFor(double seconds) {
@@ -261,12 +295,13 @@ public class MainAuto extends LinearOpMode {
     void buildPath(boolean camera) {
         path.clear();
         parkStepIndex = -1;
-        // 1) first shooting spot, shoot into the cell that starts UP, then (camera) look whether the HIVE tipped
+        // 1) first shooting spot, (camera) look at the cell once (baseline), shoot into the cell that starts UP.
+        //    No tip check here any more: the HIVE needs ~3 s to tip, we check after the pickup instead.
         driveToShot(false, 7.0);   // 7 s: from a blue audience start it is ~2.6 m to the blue D4 spot
-        shoot(SHOOT_SECONDS);
         if (camera) {
-            tipCheck();
+            baselineLook();
         }
+        shoot(SHOOT_SECONDS);
         // 2) the 4 pollen of our GARDEN, in a row along the audience wall from the A1 corner. Line up with the row
         //    (intake toward the red wall), drive slowly along it into the corner, wait, back out the same way.
         //    Only m0 (the front, outermost intake stage) spins inward; the arm stays UP (only needed at the flower).
@@ -280,7 +315,11 @@ public class MainAuto extends LinearOpMode {
         Step back = driveTo("garden: back out", GARDEN_BACK_X, GARDEN_BACK_Y, GARDEN_HEADING, 3.0);
         back.pass = true;
         if (camera) {
-            // 3) the next shot: the far spot (up along the red wall) if the HIVE tipped, else the first spot again
+            // 3) tip check at the near spot (on the way to both spots), standing still, intake paused
+            driveTo("to the tip check spot", TIP_CHECK_X, TIP_CHECK_Y, TIP_CHECK_HEADING, 5.0);
+            tipCheck();
+            // 4) the next shot: the far spot (up along the red wall) if the HIVE tipped, else the near spot (already
+            //    there if TIP_CHECK_* = the near spot, so it shoots at once)
             driveToShot(true, 7.0);
             shoot(SHOOT_SECONDS);
         } else {
@@ -496,9 +535,9 @@ public class MainAuto extends LinearOpMode {
         // Shooting cell + tip check.
         int shotCell = FIRST_CELL;           // in the red view: 0 = the cell on our garden's side, 1 = the other (spotIndex)
         boolean tipped = false;
-        boolean tipChecked = false;
-        boolean tagSeenBeforeShot = false;   // the cell's tags were seen while driving there / shooting
-        boolean tagSeenInCheck = false;
+        boolean baselineSeen = false;        // the near cell's tags were seen at the first shot (camera CAN see them)
+        int lookFrames = 0, lookHits = 0;    // LOOK / TIP_CHECK: new pictures looked at, and how many showed the tags
+        Set<String> groupsSeen = new HashSet<>();   // the tag groups in the newest picture
         String tipNote = "not checked yet";
         String status = "running";
         boolean finished = false;
@@ -509,7 +548,13 @@ public class MainAuto extends LinearOpMode {
             }
             odo.update();
             boolean odometryOk = odo.ok();
-            Set<String> groupsSeen = camera ? tagGroupsSeen(tagFinder) : new HashSet<String>();
+            // Only NEW pictures count (getFreshDetections = null if the camera sent nothing new since the last loop),
+            // so the tip check knows how many pictures it really looked at.
+            List<AprilTagDetection> fresh = camera ? tagFinder.getFreshDetections() : null;
+            boolean newPicture = fresh != null;
+            if (newPicture) {
+                groupsSeen = tagGroupsIn(fresh);
+            }
 
             // ------------------------------------------------ shooter speed controller (Main's, soft start + aggressive)
             long shooterNow = System.nanoTime();
@@ -555,6 +600,7 @@ public class MainAuto extends LinearOpMode {
             double forward = 0, right = 0, clockwise = 0;
             boolean feeding = false;
             boolean drivingNow = false;
+            boolean pauseIntake = false;   // LOOK / TIP_CHECK: m0 stopped, its shaking blurs the camera
             // Running out of time (no-camera version): skip what is left and go park, so the 5 points are not lost.
             if (!finished && parkStepIndex >= 0 && stepIndex < parkStepIndex
                     && autoTimer.seconds() > PARK_LATEST_START_S) {
@@ -575,7 +621,8 @@ public class MainAuto extends LinearOpMode {
                     closestCm = Double.MAX_VALUE;
                     shootFed = 0;
                     shootFeeding = false;
-                    tagSeenInCheck = false;
+                    lookFrames = 0;
+                    lookHits = 0;
                     if (step.kind == Kind.DRIVE) {
                         targetX = step.x;
                         targetY = step.y;
@@ -586,8 +633,6 @@ public class MainAuto extends LinearOpMode {
                             shotCell = 1 - shotCell;
                         }
                         tipped = false;
-                        tipChecked = false;
-                        tagSeenBeforeShot = false;
                         spot = spotIndex(isRed, shotCell);
                         targetX = SPOT_X_CM[spot];
                         targetY = SPOT_Y_CM[spot];
@@ -622,8 +667,8 @@ public class MainAuto extends LinearOpMode {
                         if (passing) {
                             arrived = controller.distanceCm < PASS_CM;
                         }
-                        if (step.kind == Kind.DRIVE_TO_SHOT && groupsSeen.contains(SPOT_TAG_GROUP[spot])) {
-                            tagSeenBeforeShot = true;
+                        if (step.kind == Kind.DRIVE_TO_SHOT && newPicture && cellSeen(groupsSeen, spot)) {
+                            baselineSeen = true;
                         }
                         if (arrived && step.kind == Kind.DRIVE_TO_SHOT && viaPhase) {
                             viaPhase = false;              // past the wall point: now to the spot itself
@@ -654,8 +699,8 @@ public class MainAuto extends LinearOpMode {
                         break;
                     }
                     case SHOOT: {
-                        if (groupsSeen.contains(SPOT_TAG_GROUP[spot])) {
-                            tagSeenBeforeShot = true;
+                        if (newPicture && cellSeen(groupsSeen, spot)) {
+                            baselineSeen = true;
                         }
                         // Wait for AT SPEED (at most SHOOTER_SPEED_WAIT_S), then feed for step.seconds.
                         if (!shootFeeding && (shooterAtSpeed || stepTimer.seconds() > SHOOTER_SPEED_WAIT_S)) {
@@ -671,26 +716,63 @@ public class MainAuto extends LinearOpMode {
                         }
                         break;
                     }
-                    case TIP_CHECK: {
-                        // Wait TIP_CHECK_DELAY_S (the last ball lands), then watch the cell's tags for TIP_CHECK_S.
-                        // Not seen at all in that time = the cell went DOWN = the HIVE tipped.
+                    case LOOK: {
+                        // Baseline at the first shot: the cell is surely UP now. Intake stopped, wait TIP_SETTLE_S,
+                        // then look until the tags are seen (or step.seconds). Already seen on the way = done at once.
+                        pauseIntake = true;
                         double t = stepTimer.seconds();
-                        if (t >= TIP_CHECK_DELAY_S && groupsSeen.contains(SPOT_TAG_GROUP[spot])) {
-                            tagSeenInCheck = true;
-                        }
-                        if (t >= TIP_CHECK_DELAY_S + TIP_CHECK_S) {
-                            // TIPPED only if the tags WERE seen before / during the shot and are gone now. Never seen
-                            // at all = we can't tell (camera can't see them from here): count it as NOT tipped, so the
-                            // robot shoots into the same cell again (2026-12-10: a too dark picture always said "tipped").
-                            tipped = tagSeenBeforeShot && !tagSeenInCheck;
-                            tipChecked = true;
-                            if (!tagSeenBeforeShot) {
-                                tipNote = "CAN'T TELL: " + SPOT_TAG_GROUP[spot] + " tags were never seen from this spot (camera angle / picture?) -> same cell again";
-                            } else if (tipped) {
-                                tipNote = "TIPPED (" + SPOT_TAG_GROUP[spot] + " tags gone) -> next shot into the other cell";
-                            } else {
-                                tipNote = "not tipped (" + SPOT_TAG_GROUP[spot] + " tags still seen) -> next shot into the same cell";
+                        if (t >= TIP_SETTLE_S && newPicture) {
+                            lookFrames++;
+                            if (cellSeen(groupsSeen, spot)) {
+                                lookHits++;
                             }
+                        }
+                        if (lookHits > 0) {
+                            baselineSeen = true;
+                        }
+                        if (baselineSeen || t >= TIP_SETTLE_S + step.seconds) {
+                            tipNote = baselineSeen ? "baseline OK (" + cellGroupText(spot) + " seen at the first shot)"
+                                    : "baseline: " + cellGroupText(spot) + " NOT seen at the first shot (" + lookFrames
+                                    + " pictures)";
+                            RobotLog.ii("MainAuto", "tip baseline: seen=%b, %d/%d pictures, groups %s, t=%.1f s",
+                                    baselineSeen, lookHits, lookFrames, groupsSeen, autoTimer.seconds());
+                            stepDone = true;
+                        }
+                        break;
+                    }
+                    case TIP_CHECK: {
+                        // After the pickup, standing at the check spot: intake stopped, wait TIP_SETTLE_S (shaking stops),
+                        // then look for TIP_LOOK_S. Seen in TIP_SEEN_FRAMES pictures = the near cell is UP = not tipped
+                        // (it stops early then). Not seen = TIPPED, unless we can't trust the camera (CAN'T TELL).
+                        pauseIntake = true;
+                        double t = stepTimer.seconds();
+                        if (t >= TIP_SETTLE_S && newPicture) {
+                            lookFrames++;
+                            if (cellSeen(groupsSeen, spot)) {
+                                lookHits++;
+                            }
+                        }
+                        boolean seen = lookHits >= TIP_SEEN_FRAMES;
+                        if (seen || t >= TIP_SETTLE_S + TIP_LOOK_S) {
+                            String counts = lookHits + " / " + lookFrames + " pictures";
+                            String cantTell = null;
+                            if (seen) {
+                                tipped = false;
+                                tipNote = "NOT tipped (" + cellGroupText(spot) + " seen, " + counts + ") -> shoot here";
+                            } else if (cameraExposure.problemText() != null || lookFrames < TIP_MIN_FRAMES) {
+                                cantTell = "camera not sending pictures (" + counts + ")";
+                            } else if (TIP_NEED_BASELINE && !baselineSeen) {
+                                cantTell = "tags never seen, not even at the first shot (" + counts + ")";
+                            } else {
+                                tipped = true;
+                                tipNote = "TIPPED (" + cellGroupText(spot) + " gone, " + counts + ") -> far spot";
+                            }
+                            if (cantTell != null) {
+                                tipped = !TIP_CANT_TELL_SHOOTS_NEAR;
+                                tipNote = "CAN'T TELL: " + cantTell + " -> " + (tipped ? "far spot" : "shoot here");
+                            }
+                            RobotLog.ii("MainAuto", "tip check: %s | groups in the last picture %s, baseline %b, t=%.1f s",
+                                    tipNote, groupsSeen, baselineSeen, autoTimer.seconds());
                             stepDone = true;
                         }
                         break;
@@ -732,7 +814,7 @@ public class MainAuto extends LinearOpMode {
             }
 
             // ------------------------------------------------ intake / feeding
-            intake.setPower(feeding ? M0_SHOOT_POWER : intakeOn ? INTAKE_POWER : 0);
+            intake.setPower(feeding ? M0_SHOOT_POWER : (intakeOn && !pauseIntake) ? INTAKE_POWER : 0);
             intake2.setPower(feeding ? M3_SHOOT_POWER : 0);
             intake3.setPower(feeding ? M1_SHOOT_POWER : 0);
 
@@ -753,6 +835,9 @@ public class MainAuto extends LinearOpMode {
                         step.kind == Kind.DRIVE_TO_SHOT ? " (" + SPOT_NAMES[spot] + (viaPhase ? ", via the wall" : "") + ")" : ""));
                 if (drivingNow) {
                     telemetry.addData("   to go", String.format("%.0f cm, %.1f deg", controller.distanceCm, controller.headingErrorDeg));
+                } else if (step.kind == Kind.LOOK || step.kind == Kind.TIP_CHECK) {
+                    telemetry.addData("   looking", stepTimer.seconds() < TIP_SETTLE_S ? "intake stopped, settling..."
+                            : String.format("%s seen in %d / %d pictures", cellGroupText(spot), lookHits, lookFrames));
                 } else if (step.kind == Kind.SHOOT) {
                     telemetry.addData("   fed", shootFeeding ? String.format("%.1f / %.1f s", shootFed, step.seconds)
                             : "waiting for the shooter (AT SPEED)");
@@ -784,11 +869,20 @@ public class MainAuto extends LinearOpMode {
         }
     }
 
-    // The names of the AprilTag groups the camera sees now ("RED AUDIENCE", ...). With the BioBuzz library the SDK
+    // Does this picture show the cell's tags? (TIP_ANY_GROUP_COUNTS: any tag group counts.)
+    static boolean cellSeen(Set<String> groups, int spot) {
+        return TIP_ANY_GROUP_COUNTS ? !groups.isEmpty() : groups.contains(SPOT_TAG_GROUP[spot]);
+    }
+
+    static String cellGroupText(int spot) {
+        return TIP_ANY_GROUP_COUNTS ? "any tag" : SPOT_TAG_GROUP[spot] + " tags";
+    }
+
+    // The names of the AprilTag groups in these detections ("RED AUDIENCE", ...). With the BioBuzz library the SDK
     // reports tags 30-45 only as whole groups (clusters), see Main's findTagTarget.
-    static Set<String> tagGroupsSeen(AprilTagProcessor finder) {
+    static Set<String> tagGroupsIn(List<AprilTagDetection> detections) {
         Set<String> seen = new HashSet<>();
-        for (AprilTagDetection detection : finder.getDetections()) {
+        for (AprilTagDetection detection : detections) {
             if (detection instanceof AprilTagClusterDetection) {
                 seen.add(((AprilTagClusterDetection) detection).metadata.name);
             }
