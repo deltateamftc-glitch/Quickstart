@@ -57,3 +57,4 @@ What happened when, 2026–27 season. The full detail is in `FTC_HANDOFF.md`.
 - **12-11** (night) Team tested: DPAD UP toggle, flush, OPTIONS reset and the lower camera all **work**. [[Position Hold]] removed (not needed). Pushed to GitHub.
 - **12-11** (late) [[Main Auto]] tip check moved: shot → garden → **tip check at the near spot, intake paused** → shoot near (C3 seen) or far (tipped). New [[Tip Check Test]] to calibrate the camera at the competition.
 - **12-11** (laptop) [[Shooter]]: calm **HOLD** between shots (no jerking / knocking), **aggressive only while feeding** ([[Main TeleOp]] and [[Main Auto]]); `SHOOT_SECONDS` 2 s (was 5 / 4). Untested.
+- **12-11** (laptop) New [[Ball Track Test]] ("Labdakövetés teszt"): robot turns + camera tilts to follow a held-up yellow ball. Untested.
