@@ -78,6 +78,31 @@ public class PedroOdometry {
         return resetOk;
     }
 
+    // CONTINUE WITHOUT A RESET (2026-12-12), for the teleop right after an auto: the Pinpoint stayed powered and kept
+    // counting, and its gyro was calibrated at the auto's INIT, so we just keep reading it. Position AND heading stay
+    // exactly where the auto left them (no zeroing, no new gyro calibration). Returns false if the Pinpoint isn't
+    // READY: then use reset() + setFieldPoseCm() instead.
+    public boolean continueWithoutReset(LinearOpMode opMode) {
+        if (pinpoint == null) {
+            return false;
+        }
+        pinpoint.setErrorDetectionType(GoBildaPinpointDriver.ErrorDetectionType.LOCAL_TEST);
+        if (localizer == null) {
+            // resetMode NONE: making the localizer does not touch the position (it only writes the same settings).
+            localizer = Constants.createLocalizer(opMode.hardwareMap);
+            firmware = pinpoint.getDeviceVersion();
+        }
+        driftMeasured = false;
+        driftStartNanos = 0;
+        update();
+        podXAtReset = pinpoint.getEncoderX();
+        podYAtReset = pinpoint.getEncoderY();
+        resetOk = status == GoBildaPinpointDriver.DeviceStatus.READY;
+        PinpointReset.lastMessage = resetOk ? "not reset: continuing from the auto (gyro calibrated at the auto's INIT)"
+                : "continuing from the auto FAILED (status " + status + ")";
+        return resetOk;
+    }
+
     // How far each pod wheel rolled since the last reset (straight from the counts, no heading math).
     // (2026-12-08) The Pinpoint's getEncoderX / Y are RAW counters: they count from when the robot was switched on,
     // a reset does NOT zero them, and the direction setting (X_POD_DIRECTION / Y_POD_DIRECTION) does NOT flip them

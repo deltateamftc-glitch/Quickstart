@@ -92,7 +92,7 @@ public class BallTrackTest extends LinearOpMode {
             new Scalar(BALL_MAX_Y, BALL_MAX_CR, BALL_MAX_CB));
     static final double BALL_MIN_AREA = 150;        // pixels (the whole picture is 76800); smaller = noise
     static final double BALL_MAX_AREA = 40000;      // a ball held right in front of the camera is big
-    static final double BALL_MIN_CIRCULARITY = 0.6; // 1 = perfect circle; lower it if a real ball is missed
+    static final double BALL_MIN_CIRCULARITY = 0.4; // 1 = perfect circle; lower it if a real ball is missed
 
     @Override
     public void runOpMode() {
@@ -224,7 +224,8 @@ public class BallTrackTest extends LinearOpMode {
             if (ball == null) {
                 telemetry.addData("ball", "NOT SEEN (robot waits)");
             } else {
-                telemetry.addData("ball", String.format("%.0f px right, %.0f px down of the middle, area %.0f, round %.2f",
+                // getContourArea() is an int in SDK 12: %d, not %.0f (that crashed the OpMode as soon as a ball was seen).
+                telemetry.addData("ball", String.format("%.0f px right, %.0f px down of the middle, area %d, round %.2f",
                         ball.getCircle().getX() - CAMERA_WIDTH / 2.0, ball.getCircle().getY() - CAMERA_HEIGHT / 2.0,
                         ball.getContourArea(), ball.getCircularity()));
             }

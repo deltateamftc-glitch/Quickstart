@@ -20,6 +20,7 @@ import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.Final.MainTeleOp;
+import org.firstinspires.ftc.teamcode.AutoPoseHandoff;
 import org.firstinspires.ftc.teamcode.CameraAutoExposure;
 import org.firstinspires.ftc.teamcode.GoToPose;
 import org.firstinspires.ftc.teamcode.PedroOdometry;
@@ -86,7 +87,7 @@ import java.util.Set;
 @Autonomous(name = "Auto kamerával", group = "Auto", preselectTeleOp = "Main TeleOp")
 public class MainAuto extends LinearOpMode {
 
-    static final String CODE_VERSION = "MAIN AUTO 2026-12-11b: tip check AFTER the pickup, at the near spot, intake paused";
+    static final String CODE_VERSION = "MAIN AUTO 2026-12-12b: after the 2nd shot to the nearest flower (gap 30 cm), aim 3 deg right, hands its position to Main, shooter spin-up 1.75 s";
 
     // true = "Auto kamerával" (tip check with the camera, second shot); MainAutoNoCamera returns false.
     protected boolean useCamera() {
@@ -99,7 +100,7 @@ public class MainAuto extends LinearOpMode {
     static final int FIRST_CELL = 0;
     static final double SHOOT_SECONDS = 2.0;        // feeding time per shot (4 s until 2026-12-11; Main: 2 s too)
     static final double SHOOTER_SPEED_WAIT_S = 3.0; // a shot waits at most this long for "AT SPEED" (the soft start
-                                                    // takes 3.5 s, the first shot comes ~2 s after START)
+                                                    // takes 1.75 s since 2026-12-12, the first shot comes ~2 s after START)
     static final double PICKUP_WAIT_S = 1.0;        // stand in the corner this long (intake running)
 
     // GARDEN pickup (red, written for the A1 corner), cm / deg (2026-12-10h). The 4 pollen (7.1 cm balls) stand in a
@@ -143,10 +144,12 @@ public class MainAuto extends LinearOpMode {
     static final double SHOOTER_GEAR_RATIO = 1.0;
     static final double MOTOR_ENCODER_TICKS_PER_REV = 28;
     static final double MOTOR_MAX_RPM = 6000;
-    static final double SHOOTER_SPINUP_S = 3.5;
+    // Faster spin-up (2026-12-12): taken straight from Main (ramp 1.75 s, was 3.5 s; soft P 0.0015, was 0.0005), so
+    // the wheel is at speed about when the robot reaches the first spot. See Main's SHOOTER_SPINUP_S.
+    static final double SHOOTER_SPINUP_S = MainTeleOp.SHOOTER_SPINUP_S;
     static final double SHOOTER_KF = 1.0 / MOTOR_MAX_RPM;
-    static final double SHOOTER_SOFT_KP = 0.0005;
-    static final double SHOOTER_SOFT_KI = 0.0005;
+    static final double SHOOTER_SOFT_KP = MainTeleOp.SHOOTER_SOFT_KP;
+    static final double SHOOTER_SOFT_KI = MainTeleOp.SHOOTER_SOFT_KI;
     static final double SHOOTER_HOLD_KP = 0.0015;   // between shots (2026-12-11); aggressive only while feeding
     static final double SHOOTER_HOLD_KI = 0.001;
     static final double SHOOTER_HARD_KP = 0.003;
@@ -156,7 +159,13 @@ public class MainAuto extends LinearOpMode {
     static final double SHOOTER_VOLTAGE_READ_S = 0.5;
     static final DcMotorSimple.Direction M2_DIRECTION = DcMotorSimple.Direction.FORWARD;
     static final String SHOOTER_ENCODER_MOTOR = "mec0";   // the shooter's encoder is in mec0's port (see Main)
-    static final double SHOOTER_ENCODER_CHECK_SECONDS = 1.5;
+    // Encoder check: Main's FIXED one (2026-12-12; Main has it since 2026-12-11). Plain power only after the speed reads
+    // under 10 % of the goal for SHOOTER_NO_SPEED_SECONDS IN A ROW, and back to speed control as soon as it reads
+    // SHOOTER_ENCODER_BACK_SHARE of the goal again. (Before: ONE low reading after 1.5 s, e.g. one failed hub read or a
+    // ball jammed for a moment, switched the rest of the auto to plain power = short shots.)
+    static final double SHOOTER_ENCODER_CHECK_SECONDS = MainTeleOp.SHOOTER_ENCODER_CHECK_SECONDS;
+    static final double SHOOTER_NO_SPEED_SECONDS = MainTeleOp.SHOOTER_NO_SPEED_SECONDS;
+    static final double SHOOTER_ENCODER_BACK_SHARE = MainTeleOp.SHOOTER_ENCODER_BACK_SHARE;
     static final double SHOOTER_READY_TOLERANCE = 0.03;
 
     // Start positions: the SAME list as Main (KÉK 1, KÉK 2, PIROS 1, PIROS 2). Keep them equal to Main's START_*.
@@ -185,6 +194,8 @@ public class MainAuto extends LinearOpMode {
     // Which way the balls leave the robot, from its FRONT (0 = over the front, 180 = over the back).
     // Same as Main's SHOOTER_DIRECTION_DEG (still unchecked there).
     static final double SHOOTER_DIRECTION_DEG = 0;
+    // AIM TRIM (2026-12-12): the same as Main's SHOOT_AIM_TRIM_DEG (minus = clockwise = the robot faces more RIGHT).
+    static final double SHOOT_AIM_TRIM_DEG = MainTeleOp.SHOOT_AIM_TRIM_DEG;
 
     // ---------------------------------------------------------------- tip check (camera version, 2026-12-11b)
     // UNCALIBRATED first guesses: measure them with "Billenés kamera teszt" (experimental/TipCheckTest).
@@ -192,7 +203,7 @@ public class MainAuto extends LinearOpMode {
     // shooting direction. If the camera can't see the C3 tags from there, change these (e.g. the heading).
     static final double TIP_CHECK_X = SPOT_X_CM[0];
     static final double TIP_CHECK_Y = SPOT_Y_CM[0];
-    static final double TIP_CHECK_HEADING = SPOT_AIM_DEG[0] - SHOOTER_DIRECTION_DEG;
+    static final double TIP_CHECK_HEADING = SPOT_AIM_DEG[0] - SHOOTER_DIRECTION_DEG + SHOOT_AIM_TRIM_DEG;
     static final double TIP_SETTLE_S = 0.3;      // intake stopped + standing: wait this long for the shaking to stop
     static final double TIP_LOOK_S = 1.0;        // then look this long (it stops early as soon as the tags are seen)
     static final int TIP_SEEN_FRAMES = 2;        // "seen" = the tags were found in at least this many pictures
@@ -223,9 +234,28 @@ public class MainAuto extends LinearOpMode {
     static final double PASS_CM = 10.0;               // a PASS-THROUGH point: closer than this = go on to the next step
     static final double RUNAWAY_CM = 30;              // see Main's RUNAWAY_CM
 
+    // ---------------------------------------------------------------- FLOWER (camera version, 2026-12-12)
+    // After the SECOND shot the robot drives to the FLOWER nearest to it (only our alliance's two), FACING it straight
+    // (front = intake + arm toward the flower's wall), stops FLOWER_GAP_CM short, puts the arm DOWN and runs the intake.
+    // The arm sticks out ARM_REACH_CM ahead of the robot and pushes into the flower's bottom opening, so the pollen rolls
+    // into the robot. TOO HARD A PUSH CAN BREAK IT: FLOWER_GAP_CM starts at 30 cm (nothing touches), and the team
+    // lowers it step by step on the field until the arm just reaches the opening.
+    // The 4 flowers are fixed to the field wall at tile seams (game manual 9.7, the team's field picture): red wall A2/A3,
+    // rear wall B6/C6 (red side), audience wall D1/E1 and blue wall F4/F5 (blue side) = point-symmetric.
+    static final String[] FLOWER_NAMES = {"red wall A2/A3", "rear wall B6/C6", "audience wall D1/E1", "blue wall F4/F5"};
+    static final boolean[] FLOWER_IS_RED = {true, true, false, false};
+    static final double[] FLOWER_X_CM = {0, 121.92, 243.84, FIELD_CM};   // where the flower touches the wall
+    static final double[] FLOWER_Y_CM = {121.92, FIELD_CM, 0, 243.84};
+    static final double[] FLOWER_FACE_DEG = {180, 90, -90, 0};          // robot heading that faces that wall / flower
+    static final double FLOWER_FRONT_FROM_WALL_CM = 15;  // GUESS: how far the flower's front sticks out from the wall. MEASURE
+    static final double ROBOT_FRONT_CM = 22.9;           // robot turning center -> its front edge (18 in robot). MEASURE
+    static final double ARM_REACH_CM = 20;               // the arm reaches this far ahead of the robot's front (team)
+    static final double FLOWER_GAP_CM = 30;              // gap between the arm's tip and the flower: START SAFE, lower it later
+    static final double FLOWER_TIMEOUT_S = 5.0;          // drive to the flower: give up after this long
+
     // ---------------------------------------------------------------- the steps of the path
     // LOOK = the baseline look at the first shot; TIP_CHECK = the real decision after the pickup.
-    enum Kind { DRIVE, DRIVE_TO_SHOT, SHOOT, LOOK, TIP_CHECK, WAIT, ARM, INTAKE }
+    enum Kind { DRIVE, DRIVE_TO_SHOT, DRIVE_TO_FLOWER, SHOOT, LOOK, TIP_CHECK, WAIT, ARM, INTAKE }
 
     static class Step {
         Kind kind;
@@ -266,6 +296,30 @@ public class MainAuto extends LinearOpMode {
 
     void shoot(double seconds) {
         add(Kind.SHOOT, "shoot").seconds = seconds;
+    }
+
+    // To the flower of our alliance nearest to where the robot is when this step starts (see FLOWER_*).
+    void driveToFlower(double timeoutS) {
+        add(Kind.DRIVE_TO_FLOWER, "to the nearest flower").seconds = timeoutS;
+    }
+
+    // FLOWER_* index of our alliance's flower nearest to (x, y).
+    static int nearestFlower(boolean isRed, double x, double y) {
+        int best = -1;
+        double bestCm = Double.MAX_VALUE;
+        for (int f = 0; f < FLOWER_NAMES.length; f++) {
+            double d = Math.hypot(FLOWER_X_CM[f] - x, FLOWER_Y_CM[f] - y);
+            if (FLOWER_IS_RED[f] == isRed && d < bestCm) {
+                bestCm = d;
+                best = f;
+            }
+        }
+        return best;
+    }
+
+    // Robot center distance from the flower's wall when it stops in front of the flower.
+    static double flowerStandoffCm() {
+        return FLOWER_FRONT_FROM_WALL_CM + FLOWER_GAP_CM + ARM_REACH_CM + ROBOT_FRONT_CM;
     }
 
     void tipCheck() {
@@ -324,6 +378,11 @@ public class MainAuto extends LinearOpMode {
             //    there if TIP_CHECK_* = the near spot, so it shoots at once)
             driveToShot(true, 7.0);
             shoot(SHOOT_SECONDS);
+            // 5) (2026-12-12) to the nearest flower of ours, facing it, FLOWER_GAP_CM short; then arm DOWN + intake on,
+            //    and it holds there until the auto ends (the teleop continues from there).
+            driveToFlower(FLOWER_TIMEOUT_S);
+            arm(true);
+            intake(true);
         } else {
             // 3) no camera = we can't know whether the HIVE tipped: PARK in our loading zone instead (5 points)
             parkStepIndex = path.size();
@@ -437,6 +496,7 @@ public class MainAuto extends LinearOpMode {
 
         // ---- odometry (Pedro's Pinpoint localizer), full reset at INIT. THE ROBOT MUST STAND STILL.
         PedroOdometry odo = new PedroOdometry(this);
+        AutoPoseHandoff.clear();   // a new auto: forget the last one's end position (saved again every loop below)
         int startIndex = START_DEFAULT_INDEX;
         if (odo.found()) {
             telemetry.addLine("Resetting the odometry and calibrating the gyro, DON'T TOUCH THE ROBOT...");
@@ -512,8 +572,11 @@ public class MainAuto extends LinearOpMode {
         double batteryVolts = battery != null ? battery.getVoltage() : 12.0;
         double shooterI = 0;
         boolean shooterSpunUp = false;    // soft start over: HOLD gains between shots
+        double shooterSpunUpSeconds = 0;  // when it got there (seconds after START), for the telemetry (2026-12-12)
         boolean shooterShooting = false;  // the balls were fed in the last loop: AGGRESSIVE gains (2026-12-11)
         boolean shooterNoEncoder = false;
+        double shooterLowSeconds = 0;     // how long the speed has read (almost) 0 in a row
+        int shooterEncoderSwitches = 0;   // how often it switched to plain power and back (telemetry)
 
         setServoPair(armL, armR, ARM_UP, ARM_SL_OFFSET);
         if (camera) {
@@ -529,6 +592,7 @@ public class MainAuto extends LinearOpMode {
         // The current drive target (set when a drive step starts).
         double targetX = 0, targetY = 0, targetHeading = 0;
         boolean viaPhase = false;            // DRIVE_TO_SHOT to the far spot: first the WALL_VIA point
+        int flowerIndex = -1;                // DRIVE_TO_FLOWER: the chosen flower (FLOWER_* index)
         // The spot the robot holds while shooting / waiting (the last drive target it reached).
         double holdX = 0, holdY = 0, holdHeading = 0;
         boolean holdActive = false;
@@ -551,6 +615,10 @@ public class MainAuto extends LinearOpMode {
             }
             odo.update();
             boolean odometryOk = odo.ok();
+            // Hand the position to Main TeleOp (2026-12-12): it continues from here instead of from the start position.
+            if (odometryOk) {
+                AutoPoseHandoff.save(odo.xCm, odo.yCm, odo.headingDeg, isRed);
+            }
             // Only NEW pictures count (getFreshDetections = null if the camera sent nothing new since the last loop),
             // so the tip check knows how many pictures it really looked at.
             List<AprilTagDetection> fresh = camera ? tagFinder.getFreshDetections() : null;
@@ -572,9 +640,25 @@ public class MainAuto extends LinearOpMode {
             double spinupShare = Math.min(1.0, shooterTimer.seconds() / SHOOTER_SPINUP_S);
             double shooterGoalRpm = SHOOTER_RPM * spinupShare;
             double shooterRpm = Math.abs(shooterEncoder.getVelocity()) / shooterTicksPerRev * 60.0;
-            if (!shooterNoEncoder && shooterTimer.seconds() > SHOOTER_ENCODER_CHECK_SECONDS
-                    && shooterRpm < 0.1 * shooterGoalRpm) {
-                shooterNoEncoder = true;
+            // Encoder check (Main's fixed one, see SHOOTER_NO_SPEED_SECONDS): only a LASTING "no speed" counts, and a
+            // real speed reading brings the speed control back.
+            if (shooterTimer.seconds() > SHOOTER_ENCODER_CHECK_SECONDS) {
+                if (shooterRpm < 0.1 * shooterGoalRpm) {
+                    shooterLowSeconds += shooterDt;
+                } else {
+                    shooterLowSeconds = 0;
+                }
+                if (!shooterNoEncoder && shooterLowSeconds >= SHOOTER_NO_SPEED_SECONDS) {
+                    shooterNoEncoder = true;
+                    shooterEncoderSwitches++;
+                    RobotLog.ww("MainAuto", "shooter: NO SPEED READING for %.1f s (reads %.0f rpm, goal %.0f) -> plain power. Battery %.1f V",
+                            shooterLowSeconds, shooterRpm, shooterGoalRpm, batteryVolts);
+                } else if (shooterNoEncoder && shooterRpm > SHOOTER_ENCODER_BACK_SHARE * shooterGoalRpm) {
+                    shooterNoEncoder = false;
+                    shooterI = 0;
+                    shooterEncoderSwitches++;
+                    RobotLog.ww("MainAuto", "shooter: speed reading is back (%.0f rpm) -> speed control again", shooterRpm);
+                }
             }
             double feedforward = SHOOTER_KF * shooterGoalRpm * SHOOTER_GEAR_RATIO * voltageFix;
             double shooterPower;
@@ -597,6 +681,9 @@ public class MainAuto extends LinearOpMode {
             if (!shooterSpunUp && spinupShare >= 1.0
                     && (shooterAtSpeed || shooterTimer.seconds() > SHOOTER_SPINUP_S + 3.0)) {
                 shooterSpunUp = true;
+                shooterSpunUpSeconds = shooterTimer.seconds();   // how long the spin-up really took (2026-12-12)
+                RobotLog.ii("MainAuto", "shooter %s after %.2f s (ramp %.2f s)",
+                        shooterAtSpeed ? "AT SPEED" : "NOT at speed, gave up waiting", shooterSpunUpSeconds, SHOOTER_SPINUP_S);
             }
 
             // ------------------------------------------------ the path, step by step
@@ -640,17 +727,30 @@ public class MainAuto extends LinearOpMode {
                         spot = spotIndex(isRed, shotCell);
                         targetX = SPOT_X_CM[spot];
                         targetY = SPOT_Y_CM[spot];
-                        targetHeading = AngleUnit.normalizeDegrees(SPOT_AIM_DEG[spot] - SHOOTER_DIRECTION_DEG);
+                        targetHeading = AngleUnit.normalizeDegrees(
+                                SPOT_AIM_DEG[spot] - SHOOTER_DIRECTION_DEG + SHOOT_AIM_TRIM_DEG);
                         // Going to the far spot from below: along the red (blue) wall, through WALL_VIA (the drawing).
                         // (Y in the red view: blue is turned 180 deg, so its "below" is FIELD_CM - Y.)
                         viaPhase = shotCell == 1 && (isRed ? odo.yCm : FIELD_CM - odo.yCm) < WALL_VIA_Y;
+                    } else if (step.kind == Kind.DRIVE_TO_FLOWER) {
+                        // Our flower nearest to the robot NOW (= the spot it just shot from). Stop point: in front of
+                        // it, straight out from its wall by flowerStandoffCm(), facing the wall.
+                        flowerIndex = nearestFlower(isRed, odo.xCm, odo.yCm);
+                        double face = Math.toRadians(FLOWER_FACE_DEG[flowerIndex]);
+                        double standoff = flowerStandoffCm();
+                        targetX = FLOWER_X_CM[flowerIndex] - standoff * Math.cos(face);
+                        targetY = FLOWER_Y_CM[flowerIndex] - standoff * Math.sin(face);
+                        targetHeading = FLOWER_FACE_DEG[flowerIndex];
+                        RobotLog.ii("MainAuto", "flower: %s, stop at (%.0f, %.0f) facing %.0f, gap %.0f cm",
+                                FLOWER_NAMES[flowerIndex], targetX, targetY, targetHeading, FLOWER_GAP_CM);
                     }
                 }
                 boolean stepDone = false;
                 String fail = null;
                 switch (step.kind) {
                     case DRIVE:
-                    case DRIVE_TO_SHOT: {
+                    case DRIVE_TO_SHOT:
+                    case DRIVE_TO_FLOWER: {
                         if (!odometryOk) {
                             fail = "odometry lost";
                             break;
@@ -837,7 +937,9 @@ public class MainAuto extends LinearOpMode {
             telemetry.addData("start", START_NAMES[startIndex]);
             if (step != null && !finished) {
                 telemetry.addData("step", String.format("%d / %d: %s%s", stepIndex + 1, path.size(), step.name,
-                        step.kind == Kind.DRIVE_TO_SHOT ? " (" + SPOT_NAMES[spot] + (viaPhase ? ", via the wall" : "") + ")" : ""));
+                        step.kind == Kind.DRIVE_TO_SHOT ? " (" + SPOT_NAMES[spot] + (viaPhase ? ", via the wall" : "") + ")"
+                        : step.kind == Kind.DRIVE_TO_FLOWER && flowerIndex >= 0
+                                ? String.format(" (%s, gap %.0f cm)", FLOWER_NAMES[flowerIndex], FLOWER_GAP_CM) : ""));
                 if (drivingNow) {
                     telemetry.addData("   to go", String.format("%.0f cm, %.1f deg", controller.distanceCm, controller.headingErrorDeg));
                 } else if (step.kind == Kind.LOOK || step.kind == Kind.TIP_CHECK) {
@@ -856,8 +958,11 @@ public class MainAuto extends LinearOpMode {
                 cameraExposure.update(visionPortal);
                 telemetry.addData("camera", cameraExposure.statusText());
             }
-            telemetry.addData("shooter", String.format("%.0f rpm (target %.0f) %s%s", shooterRpm, SHOOTER_RPM,
-                    shooterAtSpeed ? "AT SPEED" : "spinning up", shooterNoEncoder ? " (NO ENCODER! plain power)" : ""));
+            telemetry.addData("shooter", String.format("%.0f rpm (target %.0f) %s%s%s%s", shooterRpm, SHOOTER_RPM,
+                    shooterAtSpeed ? "AT SPEED" : "spinning up",
+                    shooterNoEncoder ? " (NO SPEED READING! plain power, comes back by itself)" : "",
+                    shooterEncoderSwitches > 0 ? String.format(" [encoder dropped out / came back %d x]", shooterEncoderSwitches) : "",
+                    shooterSpunUp ? String.format("  [at speed after %.1f s]", shooterSpunUpSeconds) : ""));
             telemetry.addData("field pos (Pedro)", String.format("X %.1f cm  Y %.1f cm  heading %.1f deg  [%s]",
                     odo.xCm, odo.yCm, odo.headingDeg, odo.status));
             telemetry.update();

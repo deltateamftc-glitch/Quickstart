@@ -1,13 +1,13 @@
 ---
 tags: [feature, main, shooting, odometry, apriltag]
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 # Auto Shooting
 
 In [[Main TeleOp]] since 2026-12-07j (untested on the robot). Code: `Final/MainTeleOp.java` (search "AUTOMATIC SHOOTING") and `teamcode/PedroOdometry.java` (the position, from Pedro Pathing, since 2026-12-08).
 
 ## What the driver does
-1. **Before INIT:** put the robot on one of the four start positions, then press INIT. During INIT, **LB / RB** choose that position on the DS (KÉK 1, KÉK 2, PIROS 1, PIROS 2). The robot must not move until START.
+1. **Before INIT:** put the robot on one of the four start positions, then press INIT. During INIT, **LB / RB** choose that position on the DS (KÉK 1, KÉK 2, PIROS 1, PIROS 2). The robot must not move until START. **In a match (since 2026-12-12):** after the auto, Main TeleOp picks "FOLYTATÁS AZ AUTÓ UTÁN" by itself (the position where the auto left the robot); do NOT move the robot and do NOT change it with LB / RB.
 2. In the match, drive close to the shooting spot (the robot picks the **nearest** spot of our alliance).
 3. **RIGHT TRIGGER** = everything else happens by itself (see below). **LEFT TRIGGER** = cancel at any time. The sticks do nothing while it runs.
 4. After 2 s of feeding (5 s until 2026-12-11) it goes back to pickup by itself. Collect balls, RT again.
@@ -49,7 +49,7 @@ Note: the power ramp (`PowerRamp`, +0.1 per loop) was removed on 2026-12-08 (dri
 Rules (G304): own side, touching the wall, not in the LOADING ZONE (red A5 / blue F2), not touching a FLOWER (walls at A2/A3, B6/C6, D1/E1, F4/F5 seams), fully still after INIT. The numbers assume an 18 in robot pushed against the wall: **measure our real center-to-wall distance and correct them.**
 
 ## Shooting spots (`SPOT_*`), first guesses
-From the team's drawing (2026-12-07: red shoots from the A/B-1/2 tile corner diagonally into the cell at C3). The HIVE tips, so each alliance has one spot per cell: red C3 (audience) from (65, 68) at 45°, red C4 (far) from (65, 297.8) at −45°, blue D3 from (300.8, 68) at 135°, blue D4 from (300.8, 297.8) at −135°. History: (65, 68) / 45° from the 2026-12-07 drawing → (57, 81) / 38° on 2026-12-10 (hit the middle of the cell) → (37, 60) / 34° on 2026-12-11 (30 cm back, aimed at the right side) → on 2026-12-11 the team compared them on the robot and chose the **first one, (65, 68) / 45°**, again. `SHOOTER_DIRECTION_DEG` = which side the balls leave (0 = front / intake side, 180 = back): **check it**.
+From the team's drawing (2026-12-07: red shoots from the A/B-1/2 tile corner diagonally into the cell at C3). The HIVE tips, so each alliance has one spot per cell: red C3 (audience) from (65, 68) at 45°, red C4 (far) from (65, 297.8) at −45°, blue D3 from (300.8, 68) at 135°, blue D4 from (300.8, 297.8) at −135°. History: (65, 68) / 45° from the 2026-12-07 drawing → (57, 81) / 38° on 2026-12-10 (hit the middle of the cell) → (37, 60) / 34° on 2026-12-11 (30 cm back, aimed at the right side) → on 2026-12-11 the team compared them on the robot and chose the **first one, (65, 68) / 45°**, again. `SHOOTER_DIRECTION_DEG` = which side the balls leave (0 = front / intake side, 180 = back): **check it**. **Aim trim (2026-12-12):** every spot heading gets `SHOOT_AIM_TRIM_DEG` (−3 = 3° more to the RIGHT, team; 5° was tried and was too much), in Main and both autos.
 
 ## Mixing odometry and camera (FieldLocalizer) — NOT USED since 2026-12-08
 Removed from Main until the odometry alone is proven right (team decision 2026-12-08). The code (`teamcode/FieldLocalizer.java`) is kept for later; this is how it worked:

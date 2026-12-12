@@ -24,6 +24,7 @@ import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.teamcode.AutoPoseHandoff;
 import org.firstinspires.ftc.teamcode.CameraAutoExposure;
 import org.firstinspires.ftc.teamcode.GoToPose;
 import org.firstinspires.ftc.teamcode.PIDController;
@@ -78,7 +79,7 @@ public class MainTeleOp extends LinearOpMode {
     // Shown at the top of the Driver Station telemetry, so you can see which version is really on the robot.
     // Change it whenever you change this file (date + a few words about what is new).
     // (The line itself is commented out in the telemetry for now, "TELEMETRY_OFF".)
-    static final String CODE_VERSION = "UPDATED VERSION 2026-12-11: DPAD UP feed on/off, DPAD DOWN hold = flush, OPTIONS fixed, shooter encoder check fixed (position hold removed)";
+    static final String CODE_VERSION = "UPDATED VERSION 2026-12-12: continue from the auto's position, shooting aim 3 deg right, shooter spin-up 1.75 s";
 
     // ---------------------------------------------------------------- driving
     static final Rev9AxisImuOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =
@@ -194,9 +195,9 @@ public class MainTeleOp extends LinearOpMode {
     // REV UltraPlanetary motor with encoder. It spins the WHOLE match at the same speed (no sudden speed-ups that would
     // pull the battery down; the shooter is well balanced, so that is fine).
     // Since 2026-12-07k OUR OWN speed controller does it (not the hub's PIDF any more), in three phases:
-    //   1) SOFT START: after START the target speed grows slowly from 0 to SHOOTER_RPM in SHOOTER_SPINUP_S (3.5 s),
-    //      with gentle gains (SHOOTER_SOFT_KP / KI): no big current at the start. The robot needs 2-3 s to reach the
-    //      shooting spot anyway.
+    //   1) SOFT START: after START the target speed grows from 0 to SHOOTER_RPM in SHOOTER_SPINUP_S (1.75 s since
+    //      2026-12-12, was 3.5 s), with SHOOTER_SOFT_KP / KI: no full-power jump at the start. The robot needs 2-3 s
+    //      to reach the shooting spot, so the wheel should be at speed when it gets there.
     //   2) HOLD (since 2026-12-11; from the first time it reaches the speed, whenever NO balls are fed): medium gains
     //      (SHOOTER_HOLD_KP / KI), no full-power jumps. Keeps the wheel within about +-50 rpm of SHOOTER_RPM, so it is
     //      already at speed when a shot starts, but without the big P that jerked the motor (knocking sound).
@@ -223,10 +224,16 @@ public class MainTeleOp extends LinearOpMode {
     static final double MOTOR_MAX_RPM = 6000;              // free speed of that motor, used for the feedforward (F)
     // Our speed controller (2026-12-07k). Starting values: tune them while watching the rpm on the Driver Station.
     // (Before: the hub's PIDF with P 150, I 5, D 0.)
-    static final double SHOOTER_SPINUP_S = 3.5;           // soft start: 0 -> SHOOTER_RPM in this many seconds
+    // FASTER SPIN-UP (2026-12-12, team: at the start it waited too long, it should be at speed by the time the robot
+    // has driven out and turned to the spot = about half the old time): the ramp is 1.75 s (was 3.5 s), and the soft
+    // start's P is 3x stronger (0.0015, = HOLD; was 0.0005) so the wheel keeps up with the faster ramp instead of
+    // lagging behind it. KI stays low (a big I would pile up during the ramp and overshoot). The telemetry / robot log
+    // say how many seconds it really took ("at speed after X s"): if it is still slow, raise SHOOTER_SOFT_KP a little;
+    // if it overshoots a lot after the ramp, lower it.
+    public static final double SHOOTER_SPINUP_S = 1.75;   // soft start: 0 -> SHOOTER_RPM in this many seconds (was 3.5)
     static final double SHOOTER_KF = 1.0 / MOTOR_MAX_RPM; // power per rpm of target, at 12 V (the I part adds the rest)
-    static final double SHOOTER_SOFT_KP = 0.0005;         // soft start: power per rpm under the target (100 rpm -> 0.05)
-    static final double SHOOTER_SOFT_KI = 0.0005;         // soft start: power per rpm x second
+    public static final double SHOOTER_SOFT_KP = 0.0015;  // soft start: power per rpm under the target (100 rpm -> 0.15; was 0.0005)
+    public static final double SHOOTER_SOFT_KI = 0.0005;  // soft start: power per rpm x second
     // Between shots (2026-12-11, first guess): 50 rpm under -> +0.075 power. Still knocks = lower HOLD_KP;
     // drifts more than 50 rpm from the target = raise HOLD_KI a little.
     static final double SHOOTER_HOLD_KP = 0.0015;         // hold: power per rpm under the target
@@ -256,9 +263,9 @@ public class MainTeleOp extends LinearOpMode {
     // the goal for SHOOTER_NO_SPEED_SECONDS in a row, and as soon as the encoder reads a real speed again
     // (SHOOTER_ENCODER_BACK_SHARE of the goal) the speed control comes back by itself. Each switch goes into the
     // robot log (tag MainTeleOp) and shows on the DS.
-    static final double SHOOTER_ENCODER_CHECK_SECONDS = 1.5;   // no check this soon after START (still spinning up)
-    static final double SHOOTER_NO_SPEED_SECONDS = 1.0;        // under 10 % this long in a row = no encoder
-    static final double SHOOTER_ENCODER_BACK_SHARE = 0.3;      // reads at least 30 % of the goal = encoder works again
+    public static final double SHOOTER_ENCODER_CHECK_SECONDS = 1.5;   // no check this soon after START (still spinning up)
+    public static final double SHOOTER_NO_SPEED_SECONDS = 1.0;        // under 10 % this long in a row = no encoder
+    public static final double SHOOTER_ENCODER_BACK_SHARE = 0.3;      // reads at least 30 % of the goal = encoder works again
     static final double SHOOTER_READY_TOLERANCE = 0.03;  // within 3% of the target counts as "at speed"
 
     // ---------------------------------------------------------------- camera
@@ -361,7 +368,18 @@ public class MainTeleOp extends LinearOpMode {
     static final double[] START_X_CM = {335.3, 342.9, 91.4, 22.9};
     static final double[] START_Y_CM = {22.9, 152.4, 22.9, 213.4};
     static final double[] START_HEADING_DEG = {90, 180, 90, 0};
-    static final int START_DEFAULT_INDEX = 2;   // PIROS 1 is shown first at INIT
+    static final int START_DEFAULT_INDEX = 2;   // PIROS 1 is shown first at INIT (when no auto ran just before)
+    // CONTINUE FROM THE AUTO (2026-12-12): the autos save their field position every loop (teamcode/AutoPoseHandoff).
+    // If an auto ended at most this many seconds before Main's INIT, an extra start choice "FOLYTATÁS AZ AUTÓ UTÁN" is
+    // added and chosen by itself: the odometry starts from where the auto left the robot. (Before, Main always reset
+    // to the START position, so after an auto the field-centric driving was turned, e.g. 90 deg after the park.)
+    // LB / RB still change it. Starting Main uses it up (the next Main run starts from the START list again).
+    // Since 2026-12-12 (later) the Pinpoint is then NOT reset at all: Main keeps reading its live position and heading
+    // (the gyro calibrated at the auto's INIT). Only if it doesn't match the auto's last position (more than
+    // AUTO_POSE_MATCH_CM / _DEG off, e.g. the robot was switched off in between) is it reset and set to that position.
+    static final double AUTO_POSE_MAX_AGE_S = 300;   // 5 min: covers any match transition (was 60 s)
+    static final double AUTO_POSE_MATCH_CM = 30;
+    static final double AUTO_POSE_MATCH_DEG = 20;
     // "Away from the driver" on the field (the left stick's forward), per alliance: red drivers look toward +X (0 deg),
     // blue drivers toward -X (180 deg). OPTIONS still sets it again by hand (point the robot away from you, press OPTIONS).
     static final double RED_DRIVER_FORWARD_DEG = 0;
@@ -398,6 +416,9 @@ public class MainTeleOp extends LinearOpMode {
     // (2026-12-08: the CAD odometry top view v10 says "HÁTUL (shooter)" = the shooter is at the BACK. If the balls
     //  really leave over the back, this must be 180, or the robot faces the wrong way at the spot.)
     static final double SHOOTER_DIRECTION_DEG = 0;
+    // AIM TRIM (2026-12-12, team: "face a bit more right", 3 deg, 5 deg was too much: back to 3): added to every spot's heading.
+    // Minus = clockwise = the robot faces more to the RIGHT. Same number in experimental/MainAuto.
+    public static final double SHOOT_AIM_TRIM_DEG = -3;
     static final double SHOOT_ARRIVE_CM = 2.0;        // at the spot = closer than this...
     static final double SHOOT_ARRIVE_DEG = 1.5;       // ...within this angle, and standing still
     static final double PUSHED_CM = 5.0;              // during feeding: pushed farther than this = pause and drive back
@@ -536,6 +557,7 @@ public class MainTeleOp extends LinearOpMode {
         }
         double[] shooterI = new double[shooters.length];        // the I part (power) of each shooter motor
         boolean shooterSpunUp = false;   // false = soft start, true = spun up (hold between shots, aggressive while feeding)
+        double shooterSpunUpSeconds = 0; // when it got there (seconds after START), for the telemetry (2026-12-12)
         // Battery voltage, for the feedforward (a weaker battery needs more power for the same speed).
         VoltageSensor battery = hardwareMap.voltageSensor.iterator().hasNext()
                 ? hardwareMap.voltageSensor.iterator().next() : null;
@@ -564,14 +586,53 @@ public class MainTeleOp extends LinearOpMode {
         // ---- odometry: goBILDA Pinpoint, read by PEDRO PATHING's localizer (2026-12-08, teamcode/PedroOdometry).
         // If "pinpoint" is missing from the DS config, Main still runs (no position then, telemetry says so).
         PedroOdometry odo = new PedroOdometry(this);
+        // The start choices = the 4 START_* positions, plus "continue from the AUTO" (2026-12-12) when an auto ended
+        // less than AUTO_POSE_MAX_AGE_S ago: then that is the default, so in a match the teleop starts from where the
+        // auto really left the robot (not from the start position, which turned the field-centric driving).
+        boolean fromAutoAvailable = AutoPoseHandoff.available(AUTO_POSE_MAX_AGE_S);
+        int choices = START_NAMES.length + (fromAutoAvailable ? 1 : 0);
+        String[] startNames = java.util.Arrays.copyOf(START_NAMES, choices);
+        double[] startX = java.util.Arrays.copyOf(START_X_CM, choices);
+        double[] startY = java.util.Arrays.copyOf(START_Y_CM, choices);
+        double[] startHeading = java.util.Arrays.copyOf(START_HEADING_DEG, choices);
+        boolean[] startIsRed = java.util.Arrays.copyOf(START_IS_RED, choices);
         int startIndex = START_DEFAULT_INDEX;   // the bumpers choose it during INIT
+        if (fromAutoAvailable) {
+            startIndex = START_NAMES.length;
+            startNames[startIndex] = String.format("FOLYTATÁS AZ AUTÓ UTÁN (%s, ahol az autó hagyta, %.0f s-a)",
+                    AutoPoseHandoff.isRed() ? "PIROS" : "KÉK", AutoPoseHandoff.ageSeconds());
+            startX[startIndex] = AutoPoseHandoff.xCm();
+            startY[startIndex] = AutoPoseHandoff.yCm();
+            startHeading[startIndex] = AutoPoseHandoff.headingDeg();
+            startIsRed[startIndex] = AutoPoseHandoff.isRed();
+        }
+        String autoPoseNote = "";   // INIT telemetry: what happened to the auto's position
         if (odo.found()) {
-            // FULL RESET: position 0, gyro recalibrated (only accepted if the robot stood still, see PinpointReset),
-            // then Pedro is told "you are at the start position". THE ROBOT MUST STAND STILL NOW.
-            telemetry.addLine("Resetting the odometry and calibrating the gyro, DON'T TOUCH THE ROBOT...");
-            telemetry.update();
-            odo.reset(this);
-            odo.setFieldPoseCm(this, START_X_CM[startIndex], START_Y_CM[startIndex], START_HEADING_DEG[startIndex]);
+            boolean continued = false;
+            if (fromAutoAvailable) {
+                // RIGHT AFTER AN AUTO: no reset, keep the Pinpoint's live position + heading (see AUTO_POSE_MAX_AGE_S).
+                telemetry.addLine("Continuing from the auto: keeping the odometry's position, DON'T TOUCH THE ROBOT...");
+                telemetry.update();
+                continued = odo.continueWithoutReset(this)
+                        && Math.hypot(odo.xCm - AutoPoseHandoff.xCm(), odo.yCm - AutoPoseHandoff.yCm()) < AUTO_POSE_MATCH_CM
+                        && Math.abs(AngleUnit.normalizeDegrees(odo.headingDeg - AutoPoseHandoff.headingDeg())) < AUTO_POSE_MATCH_DEG;
+                if (continued) {
+                    startX[startIndex] = odo.xCm;   // the live position is the newest one
+                    startY[startIndex] = odo.yCm;
+                    startHeading[startIndex] = odo.headingDeg;
+                    autoPoseNote = "   Odometry NOT reset: it goes on exactly where the auto left it.";
+                } else {
+                    autoPoseNote = "   !! The odometry didn't match the auto's last position (robot switched off?): reset to that position.";
+                }
+            }
+            if (!continued) {
+                // FULL RESET: position 0, gyro recalibrated (only accepted if the robot stood still, see PinpointReset),
+                // then Pedro is told "you are at the start position". THE ROBOT MUST STAND STILL NOW.
+                telemetry.addLine("Resetting the odometry and calibrating the gyro, DON'T TOUCH THE ROBOT...");
+                telemetry.update();
+                odo.reset(this);
+                odo.setFieldPoseCm(this, startX[startIndex], startY[startIndex], startHeading[startIndex]);
+            }
         }
         // Which gyro the driving uses (see HEADING_FROM_PINPOINT). Chosen once here, so the heading never jumps
         // from one gyro to the other in the middle of a match.
@@ -671,11 +732,11 @@ public class MainTeleOp extends LinearOpMode {
             // A new choice also tells Pedro "the robot is there now" (so the field view jumps there).
             boolean startChanged = false;
             if (pad.rightBumperWasPressed()) {
-                startIndex = (startIndex + 1) % START_NAMES.length;
+                startIndex = (startIndex + 1) % startNames.length;
                 startChanged = true;
             }
             if (pad.leftBumperWasPressed()) {
-                startIndex = (startIndex + START_NAMES.length - 1) % START_NAMES.length;
+                startIndex = (startIndex + startNames.length - 1) % startNames.length;
                 startChanged = true;
             }
             // TRIANGLE (2026-12-08) = recalibrate the gyro + reset to the start position. THE ROBOT MUST STAND STILL.
@@ -687,18 +748,20 @@ public class MainTeleOp extends LinearOpMode {
                 startChanged = true;
             }
             if (startChanged && odo.found()) {
-                odo.setFieldPoseCm(this, START_X_CM[startIndex], START_Y_CM[startIndex], START_HEADING_DEG[startIndex]);
+                odo.setFieldPoseCm(this, startX[startIndex], startY[startIndex], startHeading[startIndex]);
             }
             String cameraProblem = cameraExposure.problemText();   // camera not working: what to do (2026-12-10)
             if (cameraProblem != null) {
                 telemetry.addLine(cameraProblem);
             }
             telemetry.addLine("START POSITION (LB / RB = change):");
-            telemetry.addLine(">> " + START_NAMES[startIndex] + " <<");
+            telemetry.addLine(">> " + startNames[startIndex] + " <<");
             telemetry.addData("   field", String.format("X %.0f cm, Y %.0f cm, facing %.0f deg  (%s alliance)",
-                    START_X_CM[startIndex], START_Y_CM[startIndex], START_HEADING_DEG[startIndex],
-                    START_IS_RED[startIndex] ? "RED" : "BLUE"));
-            telemetry.addLine("   Put the robot THERE, keep it still, TRIANGLE = recalibrate + reset to it.");
+                    startX[startIndex], startY[startIndex], startHeading[startIndex],
+                    startIsRed[startIndex] ? "RED" : "BLUE"));
+            telemetry.addLine(startIndex >= START_NAMES.length
+                    ? "   = where the AUTO left the robot. DON'T MOVE IT. (LB / RB = a start position instead)\n" + autoPoseNote
+                    : "   Put the robot THERE, keep it still, TRIANGLE = recalibrate + reset to it.");
             // The odometry already works now: push the robot by hand to check the directions (watch the field view).
             odo.update();
             addOdometryTelemetry(odo);
@@ -722,11 +785,13 @@ public class MainTeleOp extends LinearOpMode {
             intakeState = IntakeState.COLLECTING;   // the pickup spins from START
         }
         // Pedro already counts from the chosen start position (set at INIT), so nothing to do for the position here.
-        boolean isRed = START_IS_RED[startIndex];
+        boolean isRed = startIsRed[startIndex];
         double driverForwardDeg = isRed ? RED_DRIVER_FORWARD_DEG : BLUE_DRIVER_FORWARD_DEG;
         // Driving heading 0 = away from the driver. Pinpoint (field heading): heading - headingZeroDeg. REV IMU (reset at
         // INIT, so it reads 0 in the start direction): IMU yaw - headingZeroDeg.
-        headingZeroDeg = headingFromPinpoint ? driverForwardDeg : driverForwardDeg - START_HEADING_DEG[startIndex];
+        headingZeroDeg = headingFromPinpoint ? driverForwardDeg : driverForwardDeg - startHeading[startIndex];
+        boolean drivingZeroFromOptions = false;   // true once OPTIONS has set "away from the driver" by hand
+        AutoPoseHandoff.clear();   // used up: the next Main run starts from the START list again
 
         loopRateTimer.reset();
         lastLoopNanos = System.nanoTime();
@@ -789,6 +854,7 @@ public class MainTeleOp extends LinearOpMode {
                 }
                 holding = false;       // the old held heading means nothing after a reset
                 pointTurning = false;   // ...and neither does an old POINT direction
+                drivingZeroFromOptions = true;
             }
 
             // ------------------------------------------------ turning mode (TRIANGLE)
@@ -952,6 +1018,9 @@ public class MainTeleOp extends LinearOpMode {
             if (!shooterSpunUp && spinupShare >= 1.0
                     && (shooterAtSpeed || shooterTimer.seconds() > SHOOTER_SPINUP_S + 3.0)) {
                 shooterSpunUp = true;
+                shooterSpunUpSeconds = shooterTimer.seconds();   // how long the spin-up really took (telemetry + log)
+                RobotLog.ii("MainTeleOp", "shooter %s after %.2f s (ramp %.2f s)",
+                        shooterAtSpeed ? "AT SPEED" : "NOT at speed, gave up waiting", shooterSpunUpSeconds, SHOOTER_SPINUP_S);
             }
 
             double rightX = pad.right_stick_x;
@@ -1024,7 +1093,7 @@ public class MainTeleOp extends LinearOpMode {
                 // The shared GoToPose controller (tuned with experimental/GoHomeTuner): home = the start position
                 // (where the robot was at INIT), in field coordinates. Its outputs are in the robot's own frame.
                 boolean arrived = homeController.update(odo.xCm, odo.yCm, odo.headingDeg, odo.turnRateDegPerS,
-                        START_X_CM[startIndex], START_Y_CM[startIndex], START_HEADING_DEG[startIndex]);
+                        startX[startIndex], startY[startIndex], startHeading[startIndex]);
                 homeClosestCm = Math.min(homeClosestCm, homeController.distanceCm);
                 driveHeading = 0;   // x / y below are in the robot's own frame
                 pointTurning = false;
@@ -1061,7 +1130,8 @@ public class MainTeleOp extends LinearOpMode {
                             shotSpot = s;
                         }
                     }
-                    shotTargetHeading = AngleUnit.normalizeDegrees(SPOT_AIM_DEG[shotSpot] - SHOOTER_DIRECTION_DEG);
+                    shotTargetHeading = AngleUnit.normalizeDegrees(
+                            SPOT_AIM_DEG[shotSpot] - SHOOTER_DIRECTION_DEG + SHOOT_AIM_TRIM_DEG);
                     shot = ShotState.DRIVING;
                     shotController.reset();
                     shotStepTimer.reset();
@@ -1290,7 +1360,8 @@ public class MainTeleOp extends LinearOpMode {
                 shooterText.append(String.format("target %.0f  %s  [%s]", shooterTargetRpm,
                         shooterAtSpeed ? "AT SPEED" : "spinning up / recovering",
                         shooterShooting ? "shooting: aggressive"
-                                : shooterSpunUp ? "hold" : String.format("soft start %.0f rpm", shooterGoalRpm)));
+                                : shooterSpunUp ? String.format("hold; at speed after %.1f s", shooterSpunUpSeconds)
+                                : String.format("soft start %.0f rpm", shooterGoalRpm)));
                 // if (RPM_ADJUST_ENABLED) {                                                                                 // RPM_ADJUST
                 //     shooterText.append("  (LB = -" + (int) RPM_ADJUST_STEP + ", RB = +" + (int) RPM_ADJUST_STEP + ")");   // RPM_ADJUST
                 // }                                                                                                       // RPM_ADJUST
@@ -1340,7 +1411,11 @@ public class MainTeleOp extends LinearOpMode {
             }
 
             // Odometry (Pedro) + the start position it counts from.
-            telemetry.addData("start", START_NAMES[startIndex]);
+            telemetry.addData("start", startNames[startIndex]);
+            // Which way the left stick's "forward" drives (2026-12-12, to spot a wrong field-centric zero at once).
+            telemetry.addData("stick forward", drivingZeroFromOptions
+                    ? "set by OPTIONS (the way the robot faced when it was pressed)"
+                    : isRed ? "away from the RED wall (field +X)" : "away from the BLUE wall (field -X)");
             addOdometryTelemetry(odo);
             if (HEADING_FROM_PINPOINT && !headingFromPinpoint) {
                 telemetry.addData("heading from", "REV IMU (no Pinpoint found)");
@@ -1358,7 +1433,7 @@ public class MainTeleOp extends LinearOpMode {
             if (shot != ShotState.IDLE) {
                 odo.drawOnField(SPOT_X_CM[shotSpot], SPOT_Y_CM[shotSpot], shotTargetHeading);
             } else if (goingHome) {
-                odo.drawOnField(START_X_CM[startIndex], START_Y_CM[startIndex], START_HEADING_DEG[startIndex]);
+                odo.drawOnField(startX[startIndex], startY[startIndex], startHeading[startIndex]);
             } else {
                 odo.drawOnField(Double.NaN, 0, 0);
             }

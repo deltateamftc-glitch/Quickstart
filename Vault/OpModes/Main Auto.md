@@ -2,7 +2,7 @@
 tags: [opmode, experimental, autonomous, odometry, untested]
 file: TeamCode/src/main/java/org/firstinspires/ftc/teamcode/experimental/MainAuto.java
 ds-name: Auto kamerával / Auto kamera nélkül
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 # Main Auto
 
@@ -57,3 +57,9 @@ version line + "AUTO KAMERÁVAL" / "AUTO KAMERA NÉLKÜL", time, step (n / all +
 - The shooting spots and start positions are first guesses (same as Main's); the park spot is from the game manual's loading zone size.
 
 Related: [[Main TeleOp]], [[Auto Shooting]], [[AprilTag Aim]], [[Go Home Tuner]], [[Robot Test Checklist]]
+
+## 2026-12-12
+- Every loop it saves its field position for [[Main TeleOp]] (`teamcode/AutoPoseHandoff`): the teleop then continues from where the auto left the robot ("FOLYTATÁS AZ AUTÓ UTÁN" at INIT) instead of resetting to the start position.
+- Shooting aim 3° more to the right: `SHOOT_AIM_TRIM_DEG` (= Main's, −3; 5° was too much) is added to every spot heading and to `TIP_CHECK_HEADING`.
+- **Flower after the second shot ("Auto kamerával", 2026-12-12b):** new step `DRIVE_TO_FLOWER`: picks our alliance's flower nearest to the robot (red: A2/A3 on the red wall from the near spot, B6/C6 on the rear wall from the far spot; blue = point images), drives straight out in front of it facing the wall, stops with the arm tip `FLOWER_GAP_CM` (30) short, then arm DOWN + intake on, and holds until the auto ends. Logged (tag MainAuto). Lower `FLOWER_GAP_CM` step by step on the field; never push hard (the flower can break). Numbers: [[Tuning Constants]]. "Auto kamera nélkül" unchanged (parks).
+- **Shooter encoder check fixed (2026-12-12d):** the same as [[Main TeleOp]]'s since 2026-12-11: plain power only after the speed reads < 10 % for 1 s in a row, speed control back at 30 %; each switch in the robot log (tag MainAuto) and "[encoder dropped out / came back N x]" in the telemetry. Before, ONE low reading switched the rest of the auto to plain power (short shots).

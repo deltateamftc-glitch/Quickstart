@@ -1,6 +1,6 @@
 ---
 tags: [todo, untested]
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 # Robot Test Checklist
 
@@ -135,3 +135,22 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [x] Camera UP (0.27) looks right for the AprilTags
 - [x] [[Position Hold]]: worked, but the team removed it (not needed)
 - [ ] Shooter: whole match without "NO SPEED READING"; if "[encoder dropped out / came back N x]" shows, pull the robot log (tag MainTeleOp) for Claude
+
+## 2026-12-12: field-centric after the auto, aim 3° right
+- [ ] Run "Auto kamera nélkül" from PIROS 1, then INIT Main TeleOp without moving the robot: INIT shows ">> FOLYTATÁS AZ AUTÓ UTÁN (PIROS ...)" and the field pos matches where the robot really is (Panels)
+- [ ] Then left stick up = drives away from the RED wall, whatever way the robot faces; "stick forward" says "away from the RED wall"
+- [ ] Main TeleOp alone from PIROS 1 (no auto before, don't press OPTIONS): left stick up = robot strafes to its right, toward the blue wall
+- [ ] RT at the near spot: robot faces ~3° more right than on 12-11; hits better?
+- [ ] Autos: the shot also faces ~3° more right
+- [ ] After the auto, INIT Main shows "Odometry NOT reset: it goes on exactly where the auto left it" (not the "!! didn't match" line); Panels shows the robot where it really stands
+
+## 2026-12-12b: auto to the flower
+- [ ] "Auto kamerával": after the 2nd shot it drives to the right flower (near spot → red wall A2/A3, far spot → rear wall B6/C6), facing it straight, and stops with the arm tip ~30 cm away; arm goes DOWN, intake spins
+- [ ] Measure the real gap, then lower `FLOWER_GAP_CM` in small steps (e.g. 30 → 20 → 10 → 5) until the arm just goes into the flower's bottom opening. Never push hard
+- [ ] Time: does it reach the flower before 30 s?
+
+## 2026-12-12c: faster shooter spin-up
+- [ ] Auto: the shooter telemetry says "at speed after X s" ≈ 2 s or less, and the first shot no longer waits at the spot
+- [ ] Main TeleOp: the same line at the start of the teleop
+- [ ] No big overshoot / knocking right after the spin-up (if it overshoots, lower `SHOOTER_SOFT_KP`; if still slow, raise it a little)
+- [ ] Autos: whole auto without "NO SPEED READING"; if "[encoder dropped out / came back N x]" shows, pull the robot log (tag MainAuto)

@@ -1,6 +1,6 @@
 ---
 tags: [code, tuning]
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 # Tuning Constants
 
@@ -21,9 +21,9 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | `SHOOTER_RPM` | 2550 | Target wheel speed at START (found with the bumpers, 2026-12-07) |
 | `RPM_ADJUST_*` | commented out | The bumper rpm adjustment (+/− 50), commented out 2026-12-07 after 2550 was found. Remove the `//` on the lines marked RPM_ADJUST to use it again |
 | `SHOOTER_FULL_POWER` | false | true = plain full power, no speed control |
-| `SHOOTER_SPINUP_S` | 3.5 | Soft start: 0 → target rpm in this many seconds (since 2026-12-07k our own controller; the hub PIDF P 150 / I 5 / D 0 is gone) |
+| `SHOOTER_SPINUP_S` | 1.75 | (3.5 until 2026-12-12) Soft start: 0 → target rpm in this many seconds; the autos use Main's (since 2026-12-07k our own controller; the hub PIDF P 150 / I 5 / D 0 is gone) |
 | `SHOOTER_KF` | 1/6000 | Feedforward power per rpm at 12 V (corrected for the battery voltage) |
-| `SHOOTER_SOFT_KP` / `SOFT_KI` | 0.0005 / 0.0005 | Gentle gains during the soft start |
+| `SHOOTER_SOFT_KP` / `SOFT_KI` | 0.0015 / 0.0005 | Gains during the soft start (KP 0.0005 until 2026-12-12; 3x so the wheel keeps up with the 1.75 s ramp). "at speed after X s" in the telemetry: slow = raise KP, overshoot = lower it |
 | `SHOOTER_HOLD_KP` / `HOLD_KI` | 0.0015 / 0.001 | Between shots (2026-12-11, first guess): keep ±50 rpm without jerking. Knocks = lower KP; drifts = raise KI |
 | `SHOOTER_HARD_KP` / `HARD_KI` | 0.003 / 0.002 | Aggressive gains, ONLY while the balls are fed since 2026-12-11 (100 rpm under → +0.3 power) |
 | `SHOOTER_FULL_POWER_BELOW_RPM` | 100 | Aggressive: this much too slow = full power |
@@ -113,6 +113,9 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | `FLUSH_POWER` | -1.0 | DPAD DOWN held: all three intake stages backwards (2026-12-11) |
 | `SHOOTER_NO_SPEED_SECONDS` / `SHOOTER_ENCODER_BACK_SHARE` | 1.0 / 0.3 | Shooter speed must read under 10 % of the goal this long in a row before it switches to plain power; reads 30 % again = speed control back (2026-12-11 fix) |
 | `START_NAMES` / `START_X_CM` / `START_Y_CM` / `START_HEADING_DEG` | 4 positions | Start positions (LB / RB at INIT); assume an 18 in robot, **measure ours** |
+| `AUTO_POSE_MAX_AGE_S` | 300 | (2026-12-12) Main offers / picks "continue from the auto" only if an auto ended at most this many seconds before INIT |
+| `AUTO_POSE_MATCH_CM` / `_DEG` | 30 / 20 | (2026-12-12) after an auto the Pinpoint is kept without a reset; farther off than this from the auto's last pose = reset to that pose instead |
+| `SHOOT_AIM_TRIM_DEG` | −3 | (2026-12-12; 5 was too much) added to every shooting spot heading; minus = the robot faces more RIGHT. `MainAuto` uses Main's value |
 | `START_DEFAULT_INDEX` | 2 | PIROS 1 shown first |
 | `RED_DRIVER_FORWARD_DEG` / `BLUE_DRIVER_FORWARD_DEG` | 0 / 180 | "Away from the driver" on the field per alliance |
 | `SPOT_X_CM` / `SPOT_Y_CM` / `SPOT_AIM_DEG` | 4 spots | Shooting spots (one per HIVE cell); red audience **(65, 68) / 45°** (the first spot; team chose it again on 2026-12-11 after trying (57, 81) / 38° and (37, 60) / 34°), the others point / mirror images: **measure** |
@@ -133,3 +136,13 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | `FORWARD_TICKS_PER_CM` / `SIDEWAYS_TICKS_PER_CM` | ≈513 | Measure with a 100 cm push |
 | `FORWARD_POD_REVERSED` / `SIDEWAYS_POD_REVERSED` | false | Flip if X / Y count the wrong way |
 | `FORWARD_POD_LEFT_CM` / `SIDEWAYS_POD_FORWARD_CM` | 8.5 / −16 | Where the pods sit |
+
+## Flower (Main Auto "Auto kamerával", 2026-12-12b, see [[Main Auto]])
+| Name | Value | What it does |
+|---|---|---|
+| `FLOWER_GAP_CM` | 30 | gap between the arm's tip and the flower when the robot stops. **Start safe, lower it step by step** (a hard push can break the flower) |
+| `ARM_REACH_CM` | 20 | how far the arm reaches ahead of the robot's front (team) |
+| `ROBOT_FRONT_CM` | 22.9 | robot center → front edge (18 in robot guess). Measure |
+| `FLOWER_FRONT_FROM_WALL_CM` | 15 | how far the flower sticks out of the wall (guess). Measure |
+| `FLOWER_X_CM` / `FLOWER_Y_CM` / `FLOWER_FACE_DEG` | 4 flowers | where each flower touches the wall, and the heading that faces it |
+| `FLOWER_TIMEOUT_S` | 5 | give up driving to the flower after this long |

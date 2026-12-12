@@ -2,7 +2,7 @@
 tags: [opmode, main, competition]
 file: TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Final/MainTeleOp.java
 ds-name: Main TeleOp
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 # Main TeleOp
 
@@ -22,7 +22,7 @@ updated: 2026-12-11
 5. **Ball arm ([[Arm Servos sL sR]]):** CROSS switches the arm UP ↔ DOWN, both servos together. (Arm DOWN no longer starts the intake since 2026-12-07j, it spins anyway.)
 6. **Camera pitch ([[Camera Servos s2L s2R]]):** CIRCLE tilts the webcam DOWN ↔ UP (0.30), both servos together. **UP at START** since 2026-12-07j.
 7. **[[AprilTag Aim]]:** with the camera UP, the telemetry shows each tag group's distance / bearing / tag yaw, and HOME turns the robot to face the tags (only turns, never drives to them). With the camera DOWN, HOME does nothing.
-8. **[[Odometry Pods|Odometry]] (goBILDA Pinpoint) + start position:** LB / RB choose the start position during INIT; since 2026-12-08 the position comes from **[[Pedro Pathing]]**'s Pinpoint localizer (`teamcode/PedroOdometry.java`), told the start position at INIT; no AprilTag position fix any more. Live picture from above: **Panels**, http://192.168.43.1:8001 (see [[Pedro Pathing]]). **SQUARE** (temporary) = drive back to the start position, with a PD controller tuned in [[Go Home Tuner]].
+8. **[[Odometry Pods|Odometry]] (goBILDA Pinpoint) + start position:** LB / RB choose the start position during INIT; since 2026-12-08 the position comes from **[[Pedro Pathing]]**'s Pinpoint localizer (`teamcode/PedroOdometry.java`), told the start position at INIT; no AprilTag position fix any more. Live picture from above: **Panels**, http://192.168.43.1:8001 (see [[Pedro Pathing]]). **SQUARE** (temporary) = drive back to the start position, with a PD controller tuned in [[Go Home Tuner]]. **Since 2026-12-12: right after an auto** (both autos switch the DS to Main TeleOp; ended < 5 min before INIT) the start choice "FOLYTATÁS AZ AUTÓ UTÁN" is picked by itself and the Pinpoint is NOT reset: position + heading go on exactly where the auto left them (reset to the auto's last pose only if 30 cm / 20° off) (`teamcode/AutoPoseHandoff`).
 
 Controls: [[Gamepad - Main TeleOp]]. All numbers: [[Tuning Constants]].
 
@@ -31,6 +31,7 @@ Controls: [[Gamepad - Main TeleOp]]. All numbers: [[Tuning Constants]].
 - **shooter**: real rpm, target, AT SPEED
 - **AprilTag aim** + one line per tag group in view (camera UP): distance / bearing / tag yaw
 - **start**: the chosen start position
+- **stick forward** (2026-12-12): which way the left stick drives: away from the RED / BLUE wall (from the alliance), or "set by OPTIONS"
 - **field pos (Pedro)**: field X / Y (cm), heading, status, firmware
 - **pods since reset**: how far each pod wheel rolled (cm + counts), for the 100 cm push test
 - **gyro calibration**: OK, or "the robot MOVED while the gyro calibrated" (then press TRIANGLE during INIT with the robot still)

@@ -1,6 +1,6 @@
 ---
 tags: [history]
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 # Timeline
 
@@ -58,3 +58,8 @@ What happened when, 2026–27 season. The full detail is in `FTC_HANDOFF.md`.
 - **12-11** (late) [[Main Auto]] tip check moved: shot → garden → **tip check at the near spot, intake paused** → shoot near (C3 seen) or far (tipped). New [[Tip Check Test]] to calibrate the camera at the competition.
 - **12-11** (laptop) [[Shooter]]: calm **HOLD** between shots (no jerking / knocking), **aggressive only while feeding** ([[Main TeleOp]] and [[Main Auto]]); `SHOOT_SECONDS` 2 s (was 5 / 4). Untested.
 - **12-11** (laptop) New [[Ball Track Test]] ("Labdakövetés teszt"): robot turns + camera tilts to follow a held-up yellow ball. Untested.
+- **12-12** Team: field-centric turned 90° in the teleop after starting at PIROS 1; shooting should face ~3° more right. Found: Main reset its odometry to the start position at INIT even right after an auto, so in a match it believed the robot still faced the start direction. Now the autos hand their position to [[Main TeleOp]] ("FOLYTATÁS AZ AUTÓ UTÁN", `AutoPoseHandoff`), a "stick forward" telemetry line, and `SHOOT_AIM_TRIM_DEG` −3 in Main + [[Main Auto]]. Untested.
+- **12-12** (later) Aim trim 3° → **5°** right. After an auto, [[Main TeleOp]] no longer resets the Pinpoint at all: it keeps the live position + heading (5 min window, reset only if it doesn't match the auto's last pose). Untested.
+- **12-12** (later) Aim trim back to **3°** (5° was too much). [[Main Auto]] "Auto kamerával": after the second shot, to our **nearest flower**, facing it, 30 cm gap (`FLOWER_GAP_CM`), arm DOWN + intake. Untested.
+- **12-12** (later) [[Shooter]] spin-up about twice as fast: ramp 1.75 s (was 3.5), soft P 0.0015 (was 0.0005), in [[Main TeleOp]] and both autos; telemetry "at speed after X s". Untested.
+- **12-12** (later) [[Main Auto]]: the old shooter encoder check (one low reading = plain power for the rest of the auto) replaced with Main's fixed one. Untested.
