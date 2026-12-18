@@ -16,7 +16,7 @@ updated: 2026-12-18
 
 ## What's in it
 1. **Driving:** [[Field-Centric Drive]] (always on) + [[Heading Hold]] (always on) + [[Point Turning]] (TRIANGLE). The heading comes from the **Pinpoint's gyro** since 2026-12-07 (`HEADING_FROM_PINPOINT`; the REV [[IMU]] only if the Pinpoint is missing). Since 2026-12-07j: "away from the driver" from the chosen start position's alliance, and **speed modes** (RB = SPEED 2 full power, LB = precise, half).
-2. **[[Intake]]:** stage 1 (`m0`) spins all the time from START. **Ball counter** (new method 2026-12-18): `m3` pulls in the first two balls (1.0, 0.3 s each), several balls at once are counted too, at 4 balls `m0` stops; while shooting `m1` feeds in pulses (0.5 s on, 0.2 s off) (DPAD RIGHT = counter on / off). Since 2026-12-15g it starts counting only after the first shot or DPAD DOWN flush (balls left from before can't be counted right). DPAD UP = shoot right here (all 3 stages) until DPAD UP again (since 2026-12-11; was 5 s). **DPAD DOWN held = flush** (all 3 stages backwards, since 2026-12-11). ([[Position Hold]] was tried on 2026-12-11 and removed.)
+2. **[[Intake]]:** stage 1 (`m0`) spins all the time from START. **Ball counter** (new method 2026-12-18): `m3` pulls in the first two balls (1.0, 0.3 s each), several balls at once are counted too, at 4 balls `m0` stops; while shooting `m1` and `m3` push in turns (0.3 s on, 0.1 s stop) (DPAD RIGHT = counter on / off). Since 2026-12-15g it starts counting only after the first shot or DPAD DOWN flush (balls left from before can't be counted right). DPAD UP = shoot right here (all 3 stages) until DPAD UP again (since 2026-12-11; was 5 s). **DPAD DOWN held = flush** (all 3 stages backwards, since 2026-12-11). ([[Position Hold]] was tried on 2026-12-11 and removed.)
 3. **[[Auto Shooting]] (2026-12-07j):** RIGHT TRIGGER = drive to the nearest shooting spot, turn, feed 5 s, back to pickup; pushed away = pause, drive back, finish; LEFT TRIGGER = cancel. Since 2026-12-08 it stops by itself ("RUNAWAY STOP") if it drives AWAY from the spot, and no camera fix changes the position.
 4. **[[Shooter]]:** holds 2450 rpm the whole match from START (the bumper adjustment is commented out). Since 2026-12-07k with Main's own controller: soft start 3.5 s, then calm HOLD between shots and aggressive only while feeding (2026-12-11). (The +0.1-per-loop power ramp for the other motors was removed on 2026-12-08: driving felt laggy.)
 5. **Ball arm ([[Arm Servos sL sR]]):** CROSS switches the arm UP ↔ DOWN, both servos together. (Arm DOWN no longer starts the intake since 2026-12-07j, it spins anyway.)
@@ -54,7 +54,7 @@ Everything else (version line, intake, heading, turning mode, ball arm, camera, 
 ## Version line
 `CODE_VERSION` in the code: **change it whenever you change the file** (date + a few words). It is not shown on the DS right now (`TELEMETRY_OFF`); remove the `//` in front of `telemetry.addLine(CODE_VERSION)` to see it again.
 
-Current: `UPDATED VERSION 2026-12-18d: ball counter sees several balls at once, m1 brakes and feeds in pulses (0.5 s on, 0.2 s off)`
+Current: `UPDATED VERSION 2026-12-18e: shooting: m1 and m3 push in turns (0.3 s on, 0.1 s stop); ball counter sees several balls at once, m1 brakes`
 
 ## DS config needs
 `mec0-3`, `m0`, `m1`, `m2`, `m3`, `sL`, `sR`, `s2L`, `s2R`, `imu`, `Webcam 1`. Missing any → INIT fails. `pinpoint` (goBILDA Pinpoint) is optional: without it the telemetry says "odometry NOT FOUND". See [[Robot Configuration]].

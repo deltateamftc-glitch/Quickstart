@@ -91,7 +91,7 @@ import java.util.Set;
 @Autonomous(name = "Auto kamerával", group = "Auto", preselectTeleOp = "Main TeleOp")
 public class MainAuto extends LinearOpMode {
 
-    static final String CODE_VERSION = "MAIN AUTO 2026-12-18d: ball counter sees several balls at once, m1 brakes and feeds in pulses (0.5 s on, 0.2 s off)";
+    static final String CODE_VERSION = "MAIN AUTO 2026-12-18e: shooting: m1 and m3 push in turns (0.3 s on, 0.1 s stop); ball counter sees several balls at once, m1 brakes";
 
     // true = "Auto kamerával" (tip check with the camera, second shot); MainAutoNoCamera returns false.
     protected boolean useCamera() {
@@ -144,8 +144,7 @@ public class MainAuto extends LinearOpMode {
     static final boolean BALL_COUNT_ON = true;
     static final double INTAKE_CURRENT_READ_S = 0.1;   // same as Main: m0's current is read 10x a second
     static final double M0_SHOOT_POWER = 0.7;   // feeding the shooter: all three stages
-    static final double M3_SHOOT_POWER = 1.0;   // full power since 2026-12-11 (balls jammed side by side at 0.7)
-    // m1 while feeding: Main's m1FeedPower (power 1.0 in pulses, 0.5 s on / 0.2 s off, since 2026-12-18).
+    // m3 and m1 while feeding: Main's m3FeedPower / m1FeedPower (in turns, 0.3 s on / 0.1 s stop, since 2026-12-18e).
     static final DcMotorSimple.Direction M0_DIRECTION = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction M3_DIRECTION = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction M1_DIRECTION = DcMotorSimple.Direction.REVERSE;
@@ -502,6 +501,7 @@ public class MainAuto extends LinearOpMode {
         intake2.setDirection(M3_DIRECTION);
         intake3.setDirection(M1_DIRECTION);
         intake2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        intake2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);   // stops at once between its pushes (same as Main)
         intake3.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         intake3.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);   // a ball pushing on it must not turn it (same as Main)
 
@@ -1031,7 +1031,7 @@ public class MainAuto extends LinearOpMode {
 
             // ------------------------------------------------ intake / feeding + ball counter (2026-12-15g)
             double m0Power = feeding ? M0_SHOOT_POWER : (intakeOn && !pauseIntake) ? INTAKE_POWER : 0;
-            double m3Power = feeding ? M3_SHOOT_POWER : 0;
+            double m3Power = feeding ? MainTeleOp.m3FeedPower(shootFed) : 0;
             shooterShooting = feeding;   // the shooter controller uses it in the next loop (aggressive only while feeding)
             double nowS = getRuntime();
             if (BALL_COUNT_ON) {

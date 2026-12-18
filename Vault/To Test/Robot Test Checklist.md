@@ -210,5 +210,5 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] 2 at once, 3 at once, 4 at once: right count; at 4 `m0` stops after about 1 s. Then about 0.5 s and 1 s apart
 - [ ] Pull the robot log for Claude (baseline + amps of every ball)
 - [ ] `m1` doesn't turn any more when a ball pushes on it
-- [ ] Shooting: `m1` pulses (0.5 s on, 0.2 s off), stuck balls come loose
-- [ ] RT with 4 balls: do all 4 leave in 2 s? If not → longer `SHOOT_SECONDS` (2.6 s = the same `m1` time as before)
+- [ ] 12-18e shooting: `m1` (3rd) and `m3` (2nd) push in turns, 0.3 s on / 0.1 s stop, `m1` first; stuck balls come loose
+- [ ] RT with 4 balls: do all 4 leave in 2 s? (`m1` now pushes only 0.9 s of it, `m3` 0.6 s)

@@ -86,3 +86,4 @@ What happened when, 2026–27 season. The full detail is in `FTC_HANDOFF.md`.
 - **12-18** (later) **Ball counter, new method** ([[Intake]]): own baseline before every ball, a rise must last 0.5 s, `m3` pulls in ball 1 and 2, stop at 4; the 5-ball push-out is out for now. Simulated, not tried on the robot.
 - **12-18** (later) `m0` current read 10x a second (was 5x), so balls may come ~1.8 s apart instead of ~2 s (simulated) ([[Intake]]).
 - **12-18** (evening) Team: the new ball counter works well with balls 2-3 s apart, but with 4 at once `m0` never stopped. Now the size of the rise says how many came in, and it looks again after every pull ([[Intake]]). `m1` BRAKEs and feeds in pulses (0.5 s on, 0.2 s off). Simulated, untested.
+- **12-18** (evening, later) Shooting: the 3rd and the 2nd stage push in turns (0.3 s on, 0.1 s stop, 3rd first), `SHOOT_SECONDS` stays 2 s ([[Intake]]). Untested.
