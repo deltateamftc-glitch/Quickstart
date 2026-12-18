@@ -84,7 +84,7 @@ public class MainTeleOp extends LinearOpMode {
     // Shown at the top of the Driver Station telemetry, so you can see which version is really on the robot.
     // Change it whenever you change this file (date + a few words about what is new).
     // (The line itself is commented out in the telemetry for now, "TELEMETRY_OFF".)
-    static final String CODE_VERSION = "UPDATED VERSION 2026-12-18c: new ball counter (current read 10x a second, baseline + rise, m3 pulls in ball 1 and 2, stop at 4, no 5-ball push-out)";
+    static final String CODE_VERSION = "UPDATED VERSION 2026-12-18d: ball counter sees several balls at once, m1 brakes and feeds in pulses (0.5 s on, 0.2 s off)";
 
     // ---------------------------------------------------------------- driving
     static final Rev9AxisImuOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =
@@ -192,8 +192,8 @@ public class MainTeleOp extends LinearOpMode {
     static final double INTAKE_CURRENT_READ_S = 0.1;
     // BALL COUNTER (2026-12-15, new method 2026-12-18, teamcode/BallCounter.java): counts the balls one by one. It
     // measures m0's current as a baseline; if the current goes up and is STILL up 0.5 s later, a ball came in (a short
-    // spike, e.g. hitting the wall, doesn't count). After ball 1 and 2 the 2nd stage (m3) pulls it in for 0.3 s, then it
-    // measures a new baseline. 4 balls = m0 stops (FULL). No 5-ball push-out for now. Shooting or a DPAD DOWN flush =
+    // spike, e.g. hitting the wall, doesn't count). How much it went up = how many balls came in
+    // together. The 2nd stage (m3) pulls the first two in, 0.3 s each; still high after that = another ball is waiting. 4 balls = m0 stops (FULL). No 5-ball push-out for now. Shooting or a DPAD DOWN flush =
     // 0 balls again. DPAD RIGHT = counter on / off during the match (off = m0 always picks up, like before).
     // Short buzz = full / counter on, long buzz = counter off.
     static final boolean BALL_COUNT_AT_START = true;
@@ -216,6 +216,15 @@ public class MainTeleOp extends LinearOpMode {
     // them through to the shooter.
     static final double M3_SHOOT_POWER = 1.0;            // m3 (2nd stage) during shooting (0.7 until 2026-12-11)
     static final double M1_SHOOT_POWER = 1.0;            // m1 (3rd stage) during shooting (0.5 until 12-10, 0.7 until 12-11)
+    // m1 feeds in PULSES (2026-12-18, team: balls got stuck next to each other and m1 couldn't push them on): on, off, on...
+    // as long as the shooting runs (RT and DPAD UP, and both autos). m0 and m3 keep spinning. OFF_S = 0 = no pulses.
+    static final double M1_PULSE_ON_S = 0.5;
+    static final double M1_PULSE_OFF_S = 0.2;
+
+    // m1's power when the feeding has been running for feedingS seconds (the autos use this too).
+    public static double m1FeedPower(double feedingS) {
+        return feedingS % (M1_PULSE_ON_S + M1_PULSE_OFF_S) < M1_PULSE_ON_S ? M1_SHOOT_POWER : 0;
+    }
     static final boolean INTAKE_ON_AT_START = true;      // the pickup (m0) spins from START (2026-12-07j)
     static final double SHOOT_SECONDS = 2.0;             // how long one AUTOMATIC shooting (RIGHT TRIGGER) feeds the balls (5 s until 2026-12-11)
     static final double FLUSH_POWER = -1.0;              // DPAD DOWN held: all three stages backwards, full power
@@ -612,6 +621,7 @@ public class MainTeleOp extends LinearOpMode {
         intake3.setDirection(M1_DIRECTION);
         intake2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         intake3.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        intake3.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);   // a ball pushing on it must not turn it (2026-12-18)
 
         // ---- shooter motors
         // A list, so a second shooter motor could be added back later with one more entry.
@@ -780,6 +790,7 @@ public class MainTeleOp extends LinearOpMode {
         TagPositionFix tagFix = new TagPositionFix();      // AprilTag odometry correction (2026-12-16)
         boolean locatedThisShot = false;       // the correction runs once per shot
         ElapsedTime stillTimer = new ElapsedTime();        // LOCATING: how long the robot has been standing still
+        ElapsedTime m1PulseTimer = new ElapsedTime();      // since the feeding (re)started: m1's pulses (2026-12-18)
         double feedSeconds = 0;                // feeding time done so far (pauses while pushed away don't count)
         double shotGoalX = Double.NaN, shotGoalY = Double.NaN;   // the point it drives toward now (HiveRoute)
         double shotClosestCm = Double.MAX_VALUE;   // RUNAWAY check: the closest the robot got to the spot in this drive
@@ -1372,6 +1383,9 @@ public class MainTeleOp extends LinearOpMode {
             loopMap.mark("go home + auto shoot");   // LOOP MAP
             // ------------------------------------------------ intake motors (after the shooting decided what it needs)
             boolean feeding = intakeState == IntakeState.SHOOTING || shot == ShotState.FEEDING;
+            if (!feeding || flushHeld) {
+                m1PulseTimer.reset();   // every feeding starts with a full ON pulse
+            }
             double m0Power = 0;   // 1st stage
             double m3Power = 0;   // 2nd stage
             double m1Power = 0;   // 3rd stage
@@ -1382,7 +1396,7 @@ public class MainTeleOp extends LinearOpMode {
             } else if (feeding) {
                 m0Power = M0_SHOOT_POWER;   // shooting: all three stages (wins over everything else)
                 m3Power = M3_SHOOT_POWER;
-                m1Power = M1_SHOOT_POWER;
+                m1Power = m1FeedPower(m1PulseTimer.seconds());   // pulses: 0.5 s on, 0.2 s off
             } else if (shot == ShotState.LOCATING) {
                 m0Power = 0;   // m0 shakes the camera: paused while the AprilTags are read
             } else if (ARM_DOWN_RUNS_INTAKE && armDown) {

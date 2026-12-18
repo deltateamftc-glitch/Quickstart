@@ -16,11 +16,14 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | `BALL_COUNT_AT_START` | true | Main: the ball counter is on from START (DPAD RIGHT switches it) |
 | `BALL_COUNT_WAITS_FOR_FIRST_SHOT` | true | Main: the counter starts only after the first shot / DPAD DOWN flush (balls left from before; 2026-12-15g) |
 | `BALL_COUNT_ON` (MainAuto) | true | the autos' ball counter (4 preloaded assumed, 0 after a shot, pickup ends at 4; 2026-12-15g) |
-| `BallCounter.RISE_AMPS` | 0.15 ×4 | (2026-12-18) ball 1, 2, 3, 4 = `m0`'s current this much above the baseline. First guess (half a ball's ~0.3 A). Misses balls → smaller, counts ghosts → bigger |
-| `BallCounter.PULL_S` / `PULL_M3_POWER` | 0.3, 0.3, 0, 0 / 1.0 | (2026-12-18) `m3` pulls inward this long after ball 1, 2, 3, 4 (0 = no pull) |
+| `BallCounter.BALL_RISE_AMPS` | 0.15, 0.45, 0.70, 1.15 | (2026-12-18d) `m0`'s current this much above the baseline = 1, 2, 3, 4 balls came in together. Halfway between the 2026-12-15 measurements. Misses balls → smaller, stops at 3 → bigger |
+| `BallCounter.STILL_AMPS` | 0.20 | (2026-12-18d) after a pull still this much above the baseline = another ball waits at `m0`. Single balls count double → bigger (9 = off) |
+| `BallCounter.PULLED_BALLS` / `PULL_S` / `PULL_M3_POWER` | 2 / 0.3 / 1.0 | (2026-12-18) `m3` pulls in the first 2 balls, this long, at this power |
+| `BallCounter.OVERLOAD_S` | 1.0 | (2026-12-18d) the 4-ball current this long with 2+ balls counted = FULL, whatever else |
+| `M1_PULSE_ON_S` / `M1_PULSE_OFF_S` | 0.5 / 0.2 | (2026-12-18d) `m1` feeds in pulses while shooting, Main and both autos. OFF 0 = no pulses |
 | `BallCounter.CHECK_S` | 0.5 | The current went up: look again this much later, ball or spike? (1.0 until 2026-12-18) |
 | `BallCounter.START_SETTLE_S` / `PULL_SETTLE_S` | 0.6 / 0.4 | Wait after `m0` starts / after `m3`'s pull, before measuring the baseline |
-| `BallCounter.BASELINE_READINGS` / `BASELINE_SPREAD_AMPS` / `BASELINE_MAX_S` | 3 / 0.10 / 2.0 | Baseline = median of 3 readings within 0.10 A; never calm = taken anyway after 2 s |
+| `BallCounter.BASELINE_READINGS` / `BASELINE_SPREAD_AMPS` / `BASELINE_MAX_S` | 3 / 0.10 / 1.0 | Baseline = median of 3 readings within 0.10 A; never calm = taken anyway after 1 s |
 | `BallCounter.LOWER_AMPS` / `LOWER_S` | 0.05 / 1.0 | The current stays this much lower this long: the baseline follows it down |
 | `M0_SHOOT_POWER` | 0.7 | `m0` (1st stage) power while shooting (team-set 2026-12-07) |
 | `M3_SHOOT_POWER` | 1.0 | `m3` (2nd stage) power while shooting (0.7 until 2026-12-11; full power because two balls side by side jammed the intake) |

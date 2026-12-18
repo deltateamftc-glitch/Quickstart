@@ -15,13 +15,18 @@ import java.util.Collections;
  *   BASELINE   measure what m0 draws right now = the baseline (the bearing / battery / balls inside don't matter)
  *   WATCHING   the current is RISE_AMPS above the baseline -> maybe a ball
  *   CHECKING   wait CHECK_S. Still that high -> it IS a ball. Back down -> only a spike (hit the wall), not counted
- *   PULLING    ball 1 and 2: m3 pulls the ball in for PULL_S while m0 spins on, so the next ball can't get stuck behind
- *              it; then SETTLING + a new BASELINE. Ball 3: no pull (it stays under m0), straight to a new BASELINE
- *   FULL       ball 4: m0 stops. Until reset() (shooting, DPAD DOWN flush, counter off / on)
+ *              HOW MUCH it rose says how many balls came in together (BALL_RISE_AMPS, 2026-12-18d)
+ *   PULLING    the first two balls: m3 pulls one in for PULL_S while m0 spins on, so the next one can't get stuck behind
+ *              it. Then SETTLING + BASELINE: is the current back down? If not, another ball is already waiting at m0
+ *              (it came in together with the last one or right after it): it is counted, and pulled in too if it is
+ *              one of the first two. Ball 3 stays under m0: no pull, only a new BASELINE
+ *   FULL       4 balls: m0 stops. Until reset() (shooting, DPAD DOWN flush, counter off / on)
+ *
+ * Safety net (OVERLOAD): 2+ balls counted and the current as high as with 4 balls for OVERLOAD_S = FULL, whatever the
+ * steps above say.
  *
  * It starts from 0, so the robot must be EMPTY when the counting starts (after a shot / flush).
- * What it can't see (yet): 2 balls that come in at the same moment count as one, and so does a ball that comes in while
- * it is still checking / pulling in / measuring after the one before: they must come about 1.8 s apart. 5-ball detection: removed for now (team), later.
+ * What it can't see: pushing the wall longer than about 0.6 s looks like a ball. 5-ball push-out: removed for now (team).
  *
  * assume(n) = a known count without measuring (ASSUMED): the auto's 4 preloaded balls, 0 after a shot.
  *
@@ -33,13 +38,16 @@ public class BallCounter {
 
     public static final int FULL_COUNT = 4;          // this many = full, m0 stops
 
-    // A ball = the current stays at least this much above the baseline, for ball 1, 2, 3, 4. First guess: half of the
-    // smallest step between two counts in the team's measurement of 2026-12-15 (0.7 power: 0.65 / 0.95 / 1.2 / 1.45 A).
-    // Misses balls -> smaller; counts balls that aren't there -> bigger.
-    public static final double[] RISE_AMPS = {0.15, 0.15, 0.15, 0.15};
-    // m3 pulls inward this long after ball 1, 2, 3, 4 (0 = no pull). Team, 2026-12-18: only after the first two.
-    // 0.3 s was right for the old push at 4 balls (0.2 not enough, 0.7 too much: 2026-12-15).
-    public static final double[] PULL_S = {0.3, 0.3, 0, 0};
+    // How much the current is above the baseline when 1, 2, 3, 4 balls push against m0 together: the limits are halfway
+    // between the team's measurements of 2026-12-15 (0.7 power; empty 0.65 A, then 0.95 / 1.2 / 1.45 / 2.2 A).
+    // Misses balls -> smaller; counts balls that aren't there (stops at 3) -> bigger.
+    public static final double[] BALL_RISE_AMPS = {0.15, 0.45, 0.70, 1.15};
+    // After a pull the current should be back at the baseline. Still this much above it = another ball waits at m0.
+    // Counts 2 for every single ball -> bigger (9 = switched off); misses a ball right behind another -> smaller.
+    public static final double STILL_AMPS = 0.20;
+    public static final int PULLED_BALLS = 2;        // m3 pulls in the first this many balls (team, 2026-12-18)
+    public static final double PULL_S = 0.3;         // m3 pulls this long (2026-12-15: 0.2 not enough, 0.7 too much)
+    public static final double OVERLOAD_S = 1.0;     // the 4-ball current this long with 2+ balls counted = FULL
     public static final double PULL_M3_POWER = 1.0;  // + = inward (the OpMode sets m3's direction)
 
     public static final double CHECK_S = 0.5;        // the current went up: look again this much later (a spike is gone by then)
@@ -47,7 +55,7 @@ public class BallCounter {
     public static final double PULL_SETTLE_S = 0.4;  // after m3's pull: the same
     public static final int BASELINE_READINGS = 3;   // the baseline = the median of this many readings (0.1 s apart)...
     public static final double BASELINE_SPREAD_AMPS = 0.10;   // ...that are this close to each other (= the current is calm)
-    public static final double BASELINE_MAX_S = 2.0; // never calm: take the median anyway after this long
+    public static final double BASELINE_MAX_S = 1.0; // never calm: take the median anyway after this long
     // The current stays below the baseline this much, this long: the baseline follows it down (the ball rolled farther in,
     // the bearing got warmer). Else the next ball would be compared with a too high number and missed.
     public static final double LOWER_AMPS = 0.05;
@@ -69,6 +77,10 @@ public class BallCounter {
     private final ArrayList<Double> readings = new ArrayList<>();   // of the state it is in now
     private double lowerSince = Double.NaN;   // WATCHING: below the baseline since then
     private int count = 0;
+    private int settled = 0;                  // balls that are already part of the baseline (the rest pushes on m0)
+    private boolean pulled = false;           // BASELINE: it is the first one after a pull
+    private double emptyAmps = Double.NaN;    // the baseline with 0 balls
+    private double overloadSince = Double.NaN;
     private double baselineAmps = Double.NaN; // NaN = not measured yet
     private double decidedAmps = 0;           // the current the last ball / spike decision was made on
     private int spikes = 0;                   // rises that were not a ball (telemetry)
@@ -85,6 +97,8 @@ public class BallCounter {
         setState(State.ASSUMED, nowS);
         changed = different;
         count = n;
+        settled = n;
+        pulled = false;
         baselineAmps = Double.NaN;
     }
 
@@ -98,6 +112,8 @@ public class BallCounter {
         changed = different;
         settleS = START_SETTLE_S;
         count = Math.max(0, knownCount);
+        settled = count;
+        pulled = false;
         baselineAmps = Double.NaN;
     }
 
@@ -111,6 +127,12 @@ public class BallCounter {
         changed = false;
         if (Double.isNaN(stateStart)) {
             stateStart = nowS;
+        }
+        if (freshAmps && overloaded(nowS, amps)) {
+            decidedAmps = amps;
+            count = FULL_COUNT;
+            setState(State.FULL, nowS);
+            return;
         }
         double inState = nowS - stateStart;
         switch (state) {
@@ -142,7 +164,18 @@ public class BallCounter {
                 }
                 break;
             case PULLING:
-                if (inState >= PULL_S[count - 1]) {
+                // A ball that comes in right now may be pulled in together with this one: only now it shows on m0.
+                if (freshAmps) {
+                    readings.add(amps);
+                    int n = readings.size();
+                    if (n >= 2) {
+                        double both = Math.min(readings.get(n - 1), readings.get(n - 2));
+                        count = Math.min(FULL_COUNT, Math.max(count, settled + ballsFor(both - baselineAmps)));
+                    }
+                }
+                if (inState >= PULL_S) {
+                    settled = Math.min(count, settled + 1);   // that one is in, it doesn't push on m0 any more
+                    pulled = true;
                     if (count >= FULL_COUNT) {
                         setState(State.FULL, nowS);
                         break;
@@ -158,13 +191,29 @@ public class BallCounter {
         }
     }
 
-    // BASELINE: the last BASELINE_READINGS readings are close to each other = calm = the baseline.
+    // With 2+ balls counted: has the current been as high as with 4 balls for OVERLOAD_S without a break?
+    private boolean overloaded(double nowS, double amps) {
+        boolean high = state != State.FULL && state != State.ASSUMED && state != State.PULLING && count >= 2
+                && amps >= emptyAmps + BALL_RISE_AMPS[FULL_COUNT - 1];   // (false while emptyAmps is NaN)
+        if (!high) {
+            overloadSince = Double.NaN;
+            return false;
+        }
+        if (Double.isNaN(overloadSince)) {
+            overloadSince = nowS;
+        }
+        return nowS - overloadSince >= OVERLOAD_S;
+    }
+
+    // BASELINE: the last BASELINE_READINGS readings are close to each other = calm = measured.
     private void measureBaseline(double nowS, double inState, double amps) {
-        // Two calm readings, then a clear rise: the next ball is already here. Use the calm ones as the baseline.
+        // Two calm readings, then a clear rise: the next ball is already coming. Use the calm ones.
         if (readings.size() >= 2 && spread(readings) <= BASELINE_SPREAD_AMPS
-                && amps >= median(readings) + RISE_AMPS[count]) {
-            baselineAmps = median(readings);
-            setState(State.CHECKING, nowS);
+                && amps >= median(readings) + BALL_RISE_AMPS[0]) {
+            measured(nowS, median(readings));
+            if (state == State.WATCHING && amps >= ballAmps()) {
+                setState(State.CHECKING, nowS);
+            }
             return;
         }
         readings.add(amps);
@@ -173,9 +222,44 @@ public class BallCounter {
         }
         boolean calm = readings.size() == BASELINE_READINGS && spread(readings) <= BASELINE_SPREAD_AMPS;
         if (calm || inState >= BASELINE_MAX_S) {
-            baselineAmps = median(readings);
-            setState(State.WATCHING, nowS);
+            measured(nowS, median(readings));
         }
+    }
+
+    // The calm current is known. Compared with the OLD baseline it shows balls that still push on m0 (after a pull: the ones
+    // that came in with the last ball or right behind it). Nothing new = this is the new baseline.
+    private void measured(double nowS, double amps) {
+        if (!Double.isNaN(baselineAmps) && count > 0) {
+            double rise = amps - baselineAmps;
+            int waiting = pulled && rise < STILL_AMPS ? 0 : ballsFor(rise);
+            pulled = false;
+            count = Math.min(FULL_COUNT, Math.max(count, settled + waiting));
+            if (waiting > 0 && settled < PULLED_BALLS) {
+                decidedAmps = amps;
+                setState(State.PULLING, nowS);     // pull the next one in too
+                return;
+            }
+            if (count >= FULL_COUNT) {
+                decidedAmps = amps;
+                setState(State.FULL, nowS);
+                return;
+            }
+        }
+        baselineAmps = amps;
+        settled = count;
+        if (count == 0) {
+            emptyAmps = amps;
+        }
+        setState(State.WATCHING, nowS);
+    }
+
+    /** How many balls push against m0 when its current is this much above the baseline. */
+    public static int ballsFor(double riseAmps) {
+        int n = 0;
+        while (n < BALL_RISE_AMPS.length && riseAmps >= BALL_RISE_AMPS[n]) {
+            n++;
+        }
+        return n;
     }
 
     // WATCHING: the current stayed lower than the baseline for LOWER_S -> that is the baseline now.
@@ -191,6 +275,9 @@ public class BallCounter {
         readings.add(amps);
         if (nowS - lowerSince >= LOWER_S) {
             baselineAmps = median(readings);
+            if (count == 0) {
+                emptyAmps = baselineAmps;
+            }
             lowerSince = Double.NaN;
             readings.clear();
         }
@@ -205,19 +292,19 @@ public class BallCounter {
             setState(State.WATCHING, nowS);
             return;
         }
-        count++;
-        if (count >= FULL_COUNT && PULL_S[count - 1] <= 0) {
+        count = Math.min(FULL_COUNT, settled + ballsFor(decidedAmps - baselineAmps));   // 1 or more came in
+        if (settled < PULLED_BALLS) {
+            setState(State.PULLING, nowS);         // one of the first two: pull it in (4 at once: pull, then FULL)
+        } else if (count >= FULL_COUNT) {
             setState(State.FULL, nowS);
-        } else if (PULL_S[count - 1] > 0) {
-            setState(State.PULLING, nowS);
         } else {
-            setState(State.BASELINE, nowS);        // ball 3 stays where it is: what m0 draws now is the new baseline
+            setState(State.BASELINE, nowS);        // ball 3 stays under m0: measure with it
         }
     }
 
     /** The current from which on it would be the next ball (NaN = no baseline yet). */
     public double ballAmps() {
-        return baselineAmps + RISE_AMPS[Math.min(count, RISE_AMPS.length - 1)];
+        return baselineAmps + BALL_RISE_AMPS[0];
     }
 
     /** What m0 should get now, given the normal pickup power. */
@@ -225,7 +312,7 @@ public class BallCounter {
         return state == State.FULL ? 0 : pickupPower;
     }
 
-    /** What the 2nd stage (m3) should get now: only the pull after ball 1 and 2, else it stands still. */
+    /** What the 2nd stage (m3) should get now: only the pull for the first two balls, else it stands still. */
     public double m3Power() {
         return state == State.PULLING ? PULL_M3_POWER : 0;
     }

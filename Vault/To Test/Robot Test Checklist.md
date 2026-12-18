@@ -203,3 +203,12 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] Hit the wall without a ball: still 0 ("spikes ignored"). Drive around fast: still 0
 - [ ] Balls quickly after each other: how close can they come before one is missed?
 - [ ] 12-18c: current read 10x a second: the "loop" rate did not drop noticeably
+
+## 2026-12-18d: several balls at once, m1 pulses
+- [x] 12-18c: balls 2-3 s apart are counted right (team)
+- [ ] FIRST: single balls 3 s apart still count 1, 2, 3, 4 (if one ball counts as 2: raise `STILL_AMPS`)
+- [ ] 2 at once, 3 at once, 4 at once: right count; at 4 `m0` stops after about 1 s. Then about 0.5 s and 1 s apart
+- [ ] Pull the robot log for Claude (baseline + amps of every ball)
+- [ ] `m1` doesn't turn any more when a ball pushes on it
+- [ ] Shooting: `m1` pulses (0.5 s on, 0.2 s off), stuck balls come loose
+- [ ] RT with 4 balls: do all 4 leave in 2 s? If not → longer `SHOOT_SECONDS` (2.6 s = the same `m1` time as before)

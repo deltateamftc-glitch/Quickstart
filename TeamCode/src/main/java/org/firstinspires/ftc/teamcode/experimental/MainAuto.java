@@ -91,7 +91,7 @@ import java.util.Set;
 @Autonomous(name = "Auto kamerával", group = "Auto", preselectTeleOp = "Main TeleOp")
 public class MainAuto extends LinearOpMode {
 
-    static final String CODE_VERSION = "MAIN AUTO 2026-12-18c: new ball counter (current read 10x a second, baseline + rise, m3 pulls in ball 1 and 2, stop at 4); laptop + PC merged";
+    static final String CODE_VERSION = "MAIN AUTO 2026-12-18d: ball counter sees several balls at once, m1 brakes and feeds in pulses (0.5 s on, 0.2 s off)";
 
     // true = "Auto kamerával" (tip check with the camera, second shot); MainAutoNoCamera returns false.
     protected boolean useCamera() {
@@ -139,14 +139,13 @@ public class MainAuto extends LinearOpMode {
     static final double INTAKE_POWER = 0.7;     // m0 while collecting
     // BALL COUNTER (teamcode/BallCounter, new method 2026-12-18, the same as Main's): the auto starts ASSUMING the 4
     // preloaded balls (they sit deep in the robot, the current can't see them, so no check), every shot = 0 balls.
-    // While m0 picks up after a shot it counts each lasting rise of m0's current as a ball, m3 pulls in ball 1 and 2; at 4
+    // While m0 picks up after a shot it counts the balls from how much m0's current rises, m3 pulls in the first two; at 4
     // m0 stops (FULL), and the pickup steps that are left (Step.pickup) are skipped: on to the next part.
-    // Balls that come in faster than about one per 1.8 s can be missed (likely in the garden row); then it just finishes the pickup steps.
     static final boolean BALL_COUNT_ON = true;
     static final double INTAKE_CURRENT_READ_S = 0.1;   // same as Main: m0's current is read 10x a second
     static final double M0_SHOOT_POWER = 0.7;   // feeding the shooter: all three stages
     static final double M3_SHOOT_POWER = 1.0;   // full power since 2026-12-11 (balls jammed side by side at 0.7)
-    static final double M1_SHOOT_POWER = 1.0;   // 0.5 until 12-10, 0.7 until 12-11, now full (same as Main)
+    // m1 while feeding: Main's m1FeedPower (power 1.0 in pulses, 0.5 s on / 0.2 s off, since 2026-12-18).
     static final DcMotorSimple.Direction M0_DIRECTION = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction M3_DIRECTION = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction M1_DIRECTION = DcMotorSimple.Direction.REVERSE;
@@ -504,6 +503,7 @@ public class MainAuto extends LinearOpMode {
         intake3.setDirection(M1_DIRECTION);
         intake2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         intake3.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        intake3.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);   // a ball pushing on it must not turn it (same as Main)
 
         // ---- shooter (m2), speed read on mec0's encoder port
         DcMotorEx shooter = hardwareMap.get(DcMotorEx.class, "m2");
@@ -1085,7 +1085,7 @@ public class MainAuto extends LinearOpMode {
             }
             intake.setPower(m0Power);
             intake2.setPower(m3Power);
-            intake3.setPower(feeding ? M1_SHOOT_POWER : 0);
+            intake3.setPower(feeding ? MainTeleOp.m1FeedPower(shootFed) : 0);
 
             // ------------------------------------------------ mecanum drive (robot frame, same mix as Main)
             drive(frontLeft, frontRight, rearLeft, rearRight, forward, right, clockwise);
