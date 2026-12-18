@@ -18,13 +18,17 @@ import com.qualcomm.robotcore.util.RobotLog;
 
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.Final.MainTeleOp;
 import org.firstinspires.ftc.teamcode.AutoPoseHandoff;
+import org.firstinspires.ftc.teamcode.BallCounter;
 import org.firstinspires.ftc.teamcode.CameraAutoExposure;
 import org.firstinspires.ftc.teamcode.GoToPose;
 import org.firstinspires.ftc.teamcode.PedroOdometry;
+import org.firstinspires.ftc.teamcode.HiveRoute;
 import org.firstinspires.ftc.teamcode.PinpointReset;
+import org.firstinspires.ftc.teamcode.TagPositionFix;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
@@ -44,8 +48,8 @@ import java.util.Set;
 //   "Auto kamera nélkül" = MainAutoNoCamera (the same code with useCamera() = false): the camera is not opened at all,
 //                          only the odometry is used.
 //
-// WHAT "Auto kamerával" DOES (the team's drawing of 2026-12-10, red side, start PIROS 1 = B1):
-//   1) Drives to the first shooting spot (red: (65, 68) cm, 45 deg, the team's first spot, again since 2026-12-11) and shoots into the
+// WHAT "Auto kamerával" DOES (the team's drawing of 2026-12-10, red side, start PIROS POZ 1 = B1):
+//   1) Drives to the first shooting spot (Main's SPOT_*; red: (102, 74), since 2026-12-16) and shoots into the
 //      HIVE cell that starts tipped UP (FIRST_CELL: red C3, blue D4).
 //      Before feeding it LOOKS at that cell for up to BASELINE_LOOK_S with the intake (m0) stopped: the cell is
 //      surely UP now, so this proves the camera can see its tags from here ("baseline"). It mostly overlaps the
@@ -76,7 +80,7 @@ import java.util.Set;
 //
 // It uses the same pieces as Main TeleOp:
 //   - INIT: the Pinpoint is reset + the gyro calibrated (ROBOT STILL!), LEFT / RIGHT BUMPER choose the start position
-//     (same list as Main: KÉK 1, KÉK 2, PIROS 1, PIROS 2), TRIANGLE = recalibrate. Nothing moves during INIT.
+//     (Main's list: KÉK POZ 1, KÉK POZ 2, PIROS POZ 1, PIROS POZ 2), TRIANGLE = recalibrate. Nothing moves during INIT.
 //   - START: shooter spins up (same soft start + speed controller as Main), ball arm UP, camera UP, intake (m0) on.
 //   - Driving: the shared GoToPose controller with Main's tuned HOME_* gains, on Pedro's field position (cm, deg).
 //     (Pedro's own path follower is not tuned yet, so we don't use it.)
@@ -87,7 +91,7 @@ import java.util.Set;
 @Autonomous(name = "Auto kamerával", group = "Auto", preselectTeleOp = "Main TeleOp")
 public class MainAuto extends LinearOpMode {
 
-    static final String CODE_VERSION = "MAIN AUTO 2026-12-12d: flower 10 cm deeper, then PARK; far spot aimed 4 deg left; KÉK 1 = PIROS 1 turned 180";
+    static final String CODE_VERSION = "MAIN AUTO 2026-12-18: laptop + PC merged: AprilTag position correction, ball counter, spot (102, 74) aim 58, 2450 rpm, way around the HIVE + flower (presses 10 cm in), back out, PARK; far spot own aim trim";
 
     // true = "Auto kamerával" (tip check with the camera, second shot); MainAutoNoCamera returns false.
     protected boolean useCamera() {
@@ -115,7 +119,7 @@ public class MainAuto extends LinearOpMode {
     static final double GARDEN_SWEEP_POWER = 0.3;    // slow along the row, so m0 can pull each ball in
     static final double GARDEN_SWEEP_S = 3.5;        // at most this long along the row (then go on, no error)
     static final double GARDEN_BACK_X = 80, GARDEN_BACK_Y = 30;           // 4) back out the same way (pass-through)
-    // On the way to the FAR spot / to park: pass through this point (the drawn line along the red wall, away from the
+    // On the way to park (to the FAR spot: HiveRoute since 2026-12-16): pass through this point (the drawn line along the red wall, away from the
     // flower at the wall at ~Y 121 cm and the loading zone at the wall at ~Y 243-302 cm).
     static final double WALL_VIA_X = 52, WALL_VIA_Y = 166;
     // PARK (no-camera version, 2026-12-10h): the red LOADING ZONE = 58.4 x 28 cm on the red wall, Y ~243-302 cm
@@ -130,9 +134,15 @@ public class MainAuto extends LinearOpMode {
     static final double ARM_UP = 0.59;
     static final double ARM_DOWN = 0.13;   // Main: 0.14 until 2026-12-12d (1-2 deg lower for the flower)
     static final double CAMERA_S2L_OFFSET = 0.03;
-    static final double CAMERA_UP = 0.27;   // same as Main (0.30 until 2026-12-11: looked too far up)
+    static final double CAMERA_UP = MainTeleOp.CAMERA_UP;   // Main's (new camera mount 2026-12-16)
 
     static final double INTAKE_POWER = 0.7;     // m0 while collecting
+    // BALL COUNTER (2026-12-15g, teamcode/BallCounter, auto mode = no push-out): the auto starts ASSUMING the 4 preloaded
+    // balls (they sit deep in the robot, the current can't see them, so no check), every shot = 0 balls. While m0 picks
+    // up after a shot it counts from m0's current; at 4 (or more: 5 is never let in here) m3 pushes them up
+    // (NUDGE), m0 stops (FULL), and the pickup steps that are left (Step.pickup) are skipped: on to the next part.
+    static final boolean BALL_COUNT_ON = true;
+    static final double INTAKE_CURRENT_READ_S = 0.2;   // same as Main: m0's current is read 5x a second
     static final double M0_SHOOT_POWER = 0.7;   // feeding the shooter: all three stages
     static final double M3_SHOOT_POWER = 1.0;   // full power since 2026-12-11 (balls jammed side by side at 0.7)
     static final double M1_SHOOT_POWER = 1.0;   // 0.5 until 12-10, 0.7 until 12-11, now full (same as Main)
@@ -140,7 +150,7 @@ public class MainAuto extends LinearOpMode {
     static final DcMotorSimple.Direction M3_DIRECTION = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction M1_DIRECTION = DcMotorSimple.Direction.REVERSE;
 
-    static final double SHOOTER_RPM = 2550;
+    static final double SHOOTER_RPM = MainTeleOp.SHOOTER_RPM;
     static final double SHOOTER_GEAR_RATIO = 1.0;
     static final double MOTOR_ENCODER_TICKS_PER_REV = 28;
     static final double MOTOR_MAX_RPM = 6000;
@@ -168,27 +178,22 @@ public class MainAuto extends LinearOpMode {
     static final double SHOOTER_ENCODER_BACK_SHARE = MainTeleOp.SHOOTER_ENCODER_BACK_SHARE;
     static final double SHOOTER_READY_TOLERANCE = 0.03;
 
-    // Start positions: the SAME list as Main (KÉK 1, KÉK 2, PIROS 1, PIROS 2). Keep them equal to Main's START_*.
-    static final String[] START_NAMES = {
-            "KÉK 1: hátsó fal, E6 (a kék kert mellett, eleje a közönség felé) = PIROS 1 kékben",
-            "KÉK 2: kék oldalfal, F3 (a virág és a töltőzóna között, eleje a pálya közepe felé) = PIROS 2 kékben",
-            "PIROS 1: közönség felőli fal, B1 (a kert mellett, eleje a pálya felé)",
-            "PIROS 2: piros oldalfal, A4 (a virág és a töltőzóna között, eleje a pálya közepe felé)"};
-    static final boolean[] START_IS_RED = {false, false, true, true};
-    static final double[] START_X_CM = {274.4, 342.9, 91.4, 22.9};   // KÉK n = PIROS n turned 180 deg (2026-12-12d)
-    static final double[] START_Y_CM = {342.9, 152.4, 22.9, 213.4};
-    static final double[] START_HEADING_DEG = {-90, 180, 90, 0};
-    static final int START_DEFAULT_INDEX = 2;   // PIROS 1 (the drawing's start)
+    // Start positions: they ARE Main's since 2026-12-16 (change them only there).
+    static final String[] START_NAMES = MainTeleOp.START_NAMES;
+    static final boolean[] START_IS_RED = MainTeleOp.START_IS_RED;
+    static final double[] START_X_CM = MainTeleOp.START_X_CM;
+    static final double[] START_Y_CM = MainTeleOp.START_Y_CM;
+    static final double[] START_HEADING_DEG = MainTeleOp.START_HEADING_DEG;
+    static final int START_DEFAULT_INDEX = MainTeleOp.START_DEFAULT_INDEX;
 
     // Shooting spots: the SAME as Main's SPOT_* (index = alliance * 2 + cell: 0 red audience, 1 red far, 2 blue
     // audience, 3 blue far). aim = the direction the balls must fly (field heading, deg).
     static final String[] SPOT_NAMES = {"red, audience cell (C3)", "red, far cell (C4)",
             "blue, audience cell (D3)", "blue, far cell (D4)"};
-    // 2026-12-10h: new spot from the team's drawing (red audience (57, 81) / 38 deg, was (65, 68) / 45 deg).
-    // 2026-12-11: after trying (37, 60) / 34 deg too, the team chose the FIRST spot again: (65, 68) / 45 deg.
-    static final double[] SPOT_X_CM = {65, 65, 300.8, 300.8};
-    static final double[] SPOT_Y_CM = {68, 297.8, 68, 297.8};
-    static final double[] SPOT_AIM_DEG = {45, -45, 135, -135};
+    // Since 2026-12-16 they ARE Main's (change them only there).
+    static final double[] SPOT_X_CM = MainTeleOp.SPOT_X_CM;
+    static final double[] SPOT_Y_CM = MainTeleOp.SPOT_Y_CM;
+    static final double[] SPOT_AIM_DEG = MainTeleOp.SPOT_AIM_DEG;
     // The AprilTag group under each cell (same index): the tip check watches these.
     static final String[] SPOT_TAG_GROUP = {"RED AUDIENCE", "RED SCORING", "BLUE AUDIENCE", "BLUE SCORING"};
     // Which way the balls leave the robot, from its FRONT (0 = over the front, 180 = over the back).
@@ -222,8 +227,8 @@ public class MainAuto extends LinearOpMode {
     static final String WEBCAM_NAME = "Webcam 1";
     static final int CAMERA_WIDTH = 320;
     static final int CAMERA_HEIGHT = 240;
-    static final double TAG_LENS_FX = 290;
-    static final double TAG_LENS_FY = 290;
+    static final double TAG_LENS_FX = TagPositionFix.TAG_LENS_FX;
+    static final double TAG_LENS_FY = TagPositionFix.TAG_LENS_FY;
     static final float TAG_DECIMATION = 1;
 
     // ---------------------------------------------------------------- driving
@@ -281,6 +286,7 @@ public class MainAuto extends LinearOpMode {
         boolean on;             // ARM: true = DOWN; INTAKE: true = on; DRIVE_TO_SHOT: true = the NEXT shot (after the tip check)
         boolean backOut;        // DRIVE_TO_FLOWER: back out to the line-up point (skipped if no flower was picked)
         boolean onlyFromBelow;  // DRIVE: skipped if the robot is already past it (red-view Y >= the step's red-view Y)
+        boolean pickup;         // part of a pickup: skipped once the ball counter says FULL (2026-12-15g)
     }
 
     private final List<Step> path = new ArrayList<>();
@@ -302,11 +308,12 @@ public class MainAuto extends LinearOpMode {
     }
 
     // The FIRST shot's spot (FIRST_CELL), or the NEXT shot's spot: the other cell if the tip check saw the HIVE tip,
-    // else the same cell again. Going to the far spot it passes WALL_VIA first (the drawn line).
-    void driveToShot(boolean next, double timeoutS) {
+    // else the same cell again. It goes around the HIVE's legs along our side wall (teamcode/HiveRoute).
+    Step driveToShot(boolean next, double timeoutS) {
         Step s = add(Kind.DRIVE_TO_SHOT, next ? "to the next shooting spot" : "to the first shooting spot");
         s.on = next;
         s.seconds = timeoutS;
+        return s;
     }
 
     void shoot(double seconds) {
@@ -371,8 +378,10 @@ public class MainAuto extends LinearOpMode {
         add(Kind.LOOK, "look at the cell (camera baseline, intake paused)").seconds = BASELINE_LOOK_S;
     }
 
-    void waitFor(double seconds) {
-        add(Kind.WAIT, "wait").seconds = seconds;
+    Step waitFor(double seconds) {
+        Step s = add(Kind.WAIT, "wait");
+        s.seconds = seconds;
+        return s;
     }
 
     // Arm DOWN / UP. Only needed for pollen from the FLOWER (from the floor the intake alone picks it up).
@@ -397,18 +406,24 @@ public class MainAuto extends LinearOpMode {
         driveToShot(false, 7.0);   // 7 s: plenty (KÉK 1 = PIROS 1 turned, the same short way since 2026-12-12d)
         if (camera) {
             baselineLook();
+            // The look also corrected the odometry from the AprilTags (2026-12-16, TagPositionFix): drive the last few cm.
+            // Done at once if nothing was corrected; not there in 1.5 s = shoot anyway.
+            driveToShot(false, 1.5).push = true;
         }
         shoot(SHOOT_SECONDS);
         // 2) the 4 pollen of our GARDEN, in a row along the audience wall from the A1 corner. Line up with the row
         //    (intake toward the red wall), drive slowly along it into the corner, wait, back out the same way.
         //    Only m0 (the front, outermost intake stage) spins inward; the arm stays UP (only needed at the flower).
+        //    PICKUP steps (2026-12-15g): once the ball counter says 4 balls (FULL), the rest of them is skipped and the
+        //    auto goes on with "back out" (a ball rolling in after the 4th could make it 5).
         intake(true);
-        driveTo("garden: line up with the row", GARDEN_APPROACH_X, GARDEN_APPROACH_Y, GARDEN_HEADING, 3.0);
-        driveTo("garden: down next to the wall", GARDEN_APPROACH_X, GARDEN_ROW_Y, GARDEN_HEADING, 2.0);
+        driveTo("garden: line up with the row", GARDEN_APPROACH_X, GARDEN_APPROACH_Y, GARDEN_HEADING, 3.0).pickup = true;
+        driveTo("garden: down next to the wall", GARDEN_APPROACH_X, GARDEN_ROW_Y, GARDEN_HEADING, 2.0).pickup = true;
         Step sweep = driveTo("garden: along the row (pickup)", GARDEN_END_X, GARDEN_ROW_Y, GARDEN_HEADING, GARDEN_SWEEP_S);
         sweep.push = true;
         sweep.maxPower = GARDEN_SWEEP_POWER;
-        waitFor(PICKUP_WAIT_S);
+        sweep.pickup = true;
+        waitFor(PICKUP_WAIT_S).pickup = true;
         Step back = driveTo("garden: back out", GARDEN_BACK_X, GARDEN_BACK_Y, GARDEN_HEADING, 3.0);
         back.pass = true;
         if (camera) {
@@ -480,7 +495,7 @@ public class MainAuto extends LinearOpMode {
         frontLeft.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);   // mec0's encoder port = the shooter's encoder
 
         // ---- intake motors
-        DcMotor intake = hardwareMap.get(DcMotor.class, "m0");
+        DcMotorEx intake = hardwareMap.get(DcMotorEx.class, "m0");   // "Ex" = can read its current (ball counter)
         DcMotor intake2 = hardwareMap.get(DcMotor.class, "m3");
         DcMotor intake3 = hardwareMap.get(DcMotor.class, "m1");
         intake.setDirection(M0_DIRECTION);
@@ -639,7 +654,8 @@ public class MainAuto extends LinearOpMode {
         double closestCm = Double.MAX_VALUE;
         // The current drive target (set when a drive step starts).
         double targetX = 0, targetY = 0, targetHeading = 0;
-        boolean viaPhase = false;            // DRIVE_TO_SHOT to the far spot: first the WALL_VIA point
+        double goalX = Double.NaN, goalY = Double.NaN;   // DRIVE_TO_SHOT: the point it drives toward now (HiveRoute)
+        boolean viaPhase = false;            // DRIVE_TO_SHOT: that point is not the spot yet
         int flowerIndex = -1;                // DRIVE_TO_FLOWER: the chosen flower (FLOWER_* index)
         // The spot the robot holds while shooting / waiting (the last drive target it reached).
         double holdX = 0, holdY = 0, holdHeading = 0;
@@ -654,8 +670,17 @@ public class MainAuto extends LinearOpMode {
         int lookFrames = 0, lookHits = 0;    // LOOK / TIP_CHECK: new pictures looked at, and how many showed the tags
         Set<String> groupsSeen = new HashSet<>();   // the tag groups in the newest picture
         String tipNote = "not checked yet";
+        // AprilTag odometry correction (2026-12-16): the same pictures as the LOOK / TIP_CHECK steps.
+        TagPositionFix tagFix = new TagPositionFix();
+        final boolean fixWanted = camera && TagPositionFix.isCalibrated();
         String status = "running";
         boolean finished = false;
+        // Ball counter (2026-12-15g): auto mode (no push-out), starts ASSUMING the 4 preloaded balls.
+        BallCounter ballCounter = new BallCounter(false);
+        ballCounter.assume(4, getRuntime());
+        ElapsedTime intakeCurrentTimer = new ElapsedTime();
+        double intakeAmps = 0;
+        String ballNote = "";
 
         while (opModeIsActive()) {
             for (LynxModule hub : hubs) {
@@ -665,7 +690,7 @@ public class MainAuto extends LinearOpMode {
             boolean odometryOk = odo.ok();
             // Hand the position to Main TeleOp (2026-12-12): it continues from here instead of from the start position.
             if (odometryOk) {
-                AutoPoseHandoff.save(odo.xCm, odo.yCm, odo.headingDeg, isRed);
+                AutoPoseHandoff.save(odo, isRed);
             }
             // Only NEW pictures count (getFreshDetections = null if the camera sent nothing new since the last loop),
             // so the tip check knows how many pictures it really looked at.
@@ -764,6 +789,7 @@ public class MainAuto extends LinearOpMode {
                     shootFeeding = false;
                     lookFrames = 0;
                     lookHits = 0;
+                    tagFix.start();
                     if (step.kind == Kind.DRIVE) {
                         targetX = step.x;
                         targetY = step.y;
@@ -793,9 +819,6 @@ public class MainAuto extends LinearOpMode {
                         targetY = SPOT_Y_CM[spot];
                         targetHeading = AngleUnit.normalizeDegrees(
                                 SPOT_AIM_DEG[spot] - SHOOTER_DIRECTION_DEG + MainTeleOp.aimTrimDeg(spot));
-                        // Going to the far spot from below: along the red (blue) wall, through WALL_VIA (the drawing).
-                        // (Y in the red view: blue is turned 180 deg, so its "below" is FIELD_CM - Y.)
-                        viaPhase = shotCell == 1 && (isRed ? odo.yCm : FIELD_CM - odo.yCm) < WALL_VIA_Y;
                     } else if (step.kind == Kind.DRIVE_TO_FLOWER) {
                         // LINE-UP (step.on false): our flower nearest to the robot NOW (= the spot it just shot from).
                         // APPROACH (step.on true): the same flower. Stop point: straight out from the flower's wall by
@@ -825,9 +848,18 @@ public class MainAuto extends LinearOpMode {
                         }
                         drivingNow = true;
                         double gx = targetX, gy = targetY, gh = targetHeading;
-                        if (step.kind == Kind.DRIVE_TO_SHOT && viaPhase) {
-                            gx = isRed ? WALL_VIA_X : FIELD_CM - WALL_VIA_X;
-                            gy = isRed ? WALL_VIA_Y : FIELD_CM - WALL_VIA_Y;
+                        viaPhase = false;
+                        if (step.kind == Kind.DRIVE_TO_SHOT) {
+                            // Beside the HIVE: around the leg first, then to the spot.
+                            double[] goal = HiveRoute.next(isRed, odo.xCm, odo.yCm, targetX, targetY);
+                            gx = goal[0];
+                            gy = goal[1];
+                            viaPhase = gx != targetX || gy != targetY;
+                        }
+                        if (gx != goalX || gy != goalY) {
+                            goalX = gx;
+                            goalY = gy;
+                            closestCm = Double.MAX_VALUE;   // another point: the runaway check starts again
                         }
                         controller.driveMax = step.maxPower > 0 ? step.maxPower : MainTeleOp.HOME_DRIVE_MAX;
                         controller.doneCm = ARRIVE_CM;
@@ -835,20 +867,15 @@ public class MainAuto extends LinearOpMode {
                         boolean arrived = controller.update(odo.xCm, odo.yCm, odo.headingDeg, odo.turnRateDegPerS,
                                 gx, gy, gh);
                         closestCm = Math.min(closestCm, controller.distanceCm);
-                        boolean passing = step.pass || (step.kind == Kind.DRIVE_TO_SHOT && viaPhase);
-                        if (passing) {
+                        if (step.pass) {
                             arrived = controller.distanceCm < PASS_CM;
+                        } else if (viaPhase) {
+                            arrived = false;   // HiveRoute gives the next point by itself
                         }
                         if (step.kind == Kind.DRIVE_TO_SHOT && newPicture && cellSeen(groupsSeen, spot)) {
                             baselineSeen = true;
                         }
-                        if (arrived && step.kind == Kind.DRIVE_TO_SHOT && viaPhase) {
-                            viaPhase = false;              // past the wall point: now to the spot itself
-                            closestCm = Double.MAX_VALUE;  // the runaway check starts again for the new target
-                            forward = controller.forwardPower;
-                            right = controller.rightPower;
-                            clockwise = controller.clockwisePower;
-                        } else if (arrived) {
+                        if (arrived) {
                             stepDone = true;
                             holdX = gx;
                             holdY = gy;
@@ -859,7 +886,10 @@ public class MainAuto extends LinearOpMode {
                         } else if (stepTimer.seconds() > step.seconds) {
                             if (step.push) {
                                 stepDone = true;       // pushed into the wall as far as it goes: fine, go on
-                                holdActive = false;    // and don't keep pushing
+                                holdActive = step.kind == Kind.DRIVE_TO_SHOT;   // and don't keep pushing (a spot: hold it)
+                                holdX = gx;
+                                holdY = gy;
+                                holdHeading = gh;
                             } else {
                                 fail = "couldn't reach it in " + step.seconds + " s";
                             }
@@ -902,7 +932,13 @@ public class MainAuto extends LinearOpMode {
                         if (lookHits > 0) {
                             baselineSeen = true;
                         }
-                        if (baselineSeen || t >= TIP_SETTLE_S + step.seconds) {
+                        if (fixWanted && t >= TIP_SETTLE_S && newPicture) {
+                            tagFix.addPicture(fresh, spot, odo);
+                        }
+                        if ((baselineSeen && (!fixWanted || tagFix.enough())) || t >= TIP_SETTLE_S + step.seconds) {
+                            if (fixWanted) {
+                                correctOdometry(tagFix, odo, controller, autoTimer.seconds());
+                            }
                             tipNote = baselineSeen ? "baseline OK (" + cellGroupText(spot) + " seen at the first shot)"
                                     : "baseline: " + cellGroupText(spot) + " NOT seen at the first shot (" + lookFrames
                                     + " pictures)";
@@ -924,8 +960,14 @@ public class MainAuto extends LinearOpMode {
                                 lookHits++;
                             }
                         }
+                        if (fixWanted && t >= TIP_SETTLE_S && newPicture) {
+                            tagFix.addPicture(fresh, spot, odo);
+                        }
                         boolean seen = lookHits >= TIP_SEEN_FRAMES;
-                        if (seen || t >= TIP_SETTLE_S + TIP_LOOK_S) {
+                        if ((seen && (!fixWanted || tagFix.enough())) || t >= TIP_SETTLE_S + TIP_LOOK_S) {
+                            if (fixWanted && seen) {
+                                correctOdometry(tagFix, odo, controller, autoTimer.seconds());
+                            }
                             String counts = lookHits + " / " + lookFrames + " pictures";
                             String cantTell = null;
                             if (seen) {
@@ -986,10 +1028,62 @@ public class MainAuto extends LinearOpMode {
                 }
             }
 
-            // ------------------------------------------------ intake / feeding
+            // ------------------------------------------------ intake / feeding + ball counter (2026-12-15g)
+            double m0Power = feeding ? M0_SHOOT_POWER : (intakeOn && !pauseIntake) ? INTAKE_POWER : 0;
+            double m3Power = feeding ? M3_SHOOT_POWER : 0;
             shooterShooting = feeding;   // the shooter controller uses it in the next loop (aggressive only while feeding)
-            intake.setPower(feeding ? M0_SHOOT_POWER : (intakeOn && !pauseIntake) ? INTAKE_POWER : 0);
-            intake2.setPower(feeding ? M3_SHOOT_POWER : 0);
+            double nowS = getRuntime();
+            if (BALL_COUNT_ON) {
+                BallCounter.State ballStateBefore = ballCounter.state();
+                int ballCountBefore = ballCounter.count();
+                if (feeding) {
+                    ballCounter.assume(0, nowS);   // a shot empties the robot: 0 balls, no measuring while feeding
+                } else if (m0Power > 0) {
+                    BallCounter.State bs = ballCounter.state();
+                    if (bs == BallCounter.State.ASSUMED && ballCounter.count() == 0) {
+                        ballCounter.startCounting(nowS, 0);   // first pickup after a shot: measure from 0
+                    }
+                    if (ballCounter.state() != BallCounter.State.ASSUMED) {   // the 4 preloaded are never measured
+                        boolean freshAmps = false;
+                        if (intakeCurrentTimer.seconds() >= INTAKE_CURRENT_READ_S) {
+                            intakeAmps = intake.getCurrent(CurrentUnit.AMPS);
+                            intakeCurrentTimer.reset();
+                            freshAmps = true;
+                        }
+                        ballCounter.update(nowS, freshAmps, intakeAmps);
+                        m0Power = ballCounter.m0Power(m0Power);
+                        m3Power = ballCounter.m3Power();
+                    }
+                } else if (ballCounter.state() != BallCounter.State.ASSUMED
+                        && ballCounter.state() != BallCounter.State.FULL) {
+                    // m0 paused (tip check) or off: when it spins again, its start-up current is not counted.
+                    ballCounter.startCounting(nowS, ballCounter.count());
+                }
+                boolean ballChanged = ballCounter.state() != ballStateBefore || ballCounter.count() != ballCountBefore;
+                if (ballChanged && ballCounter.state() != BallCounter.State.SETTLING) {
+                    RobotLog.ii("MainAuto", "ball counter: %s, count %d, decided on %.2f A, now %.2f A, t=%.1f s",
+                            ballCounter.state(), ballCounter.count(), ballCounter.decidedAmps(), intakeAmps,
+                            autoTimer.seconds());
+                }
+                // FULL: skip the pickup steps that are left, on to the next part ("back out"). Checked every loop, so a
+                // pickup step that starts while already FULL is skipped too.
+                if (ballCounter.state() == BallCounter.State.FULL && !finished
+                        && stepIndex < path.size() && path.get(stepIndex).pickup) {
+                    int next = stepIndex;
+                    while (next < path.size() && path.get(next).pickup) {
+                        next++;
+                    }
+                    ballNote = String.format("FULL at %.1f s: skipped %d pickup step(s)", autoTimer.seconds(),
+                            next - stepIndex);
+                    RobotLog.ii("MainAuto", "ball counter FULL during '%s': skipping to step %d", path.get(stepIndex).name,
+                            next + 1);
+                    stepIndex = next;
+                    stepStarted = false;
+                    holdActive = false;
+                }
+            }
+            intake.setPower(m0Power);
+            intake2.setPower(m3Power);
             intake3.setPower(feeding ? M1_SHOOT_POWER : 0);
 
             // ------------------------------------------------ mecanum drive (robot frame, same mix as Main)
@@ -1006,7 +1100,7 @@ public class MainAuto extends LinearOpMode {
             telemetry.addData("start", START_NAMES[startIndex]);
             if (step != null && !finished) {
                 telemetry.addData("step", String.format("%d / %d: %s%s", stepIndex + 1, path.size(), step.name,
-                        step.kind == Kind.DRIVE_TO_SHOT ? " (" + SPOT_NAMES[spot] + (viaPhase ? ", via the wall" : "") + ")"
+                        step.kind == Kind.DRIVE_TO_SHOT ? " (" + SPOT_NAMES[spot] + (viaPhase ? ", around the HIVE" : "") + ")"
                         : step.kind == Kind.DRIVE_TO_FLOWER && flowerIndex >= 0
                                 ? String.format(" (%s, gap %.0f cm)", FLOWER_NAMES[flowerIndex], FLOWER_GAP_CM) : ""));
                 if (drivingNow) {
@@ -1023,6 +1117,7 @@ public class MainAuto extends LinearOpMode {
             }
             if (camera) {
                 telemetry.addData("tip check", tipNote);
+                telemetry.addData("AprilTag correction", tagFix.note);
                 telemetry.addData("tags seen", groupsSeen.isEmpty() ? "none" : String.join(", ", groupsSeen));
                 cameraExposure.update(visionPortal);
                 telemetry.addData("camera", cameraExposure.statusText());
@@ -1032,6 +1127,11 @@ public class MainAuto extends LinearOpMode {
                     shooterNoEncoder ? " (NO SPEED READING! plain power, comes back by itself)" : "",
                     shooterEncoderSwitches > 0 ? String.format(" [encoder dropped out / came back %d x]", shooterEncoderSwitches) : "",
                     shooterSpunUp ? String.format("  [at speed after %.1f s]", shooterSpunUpSeconds) : ""));
+            if (BALL_COUNT_ON) {
+                telemetry.addData("balls", ballCounter.statusText(nowS) + String.format("  [m0 %.2f A]", intakeAmps)
+                        + (ballNote.isEmpty() ? "" : "  " + ballNote));
+            }
+
             telemetry.addData("field pos (Pedro)", String.format("X %.1f cm  Y %.1f cm  heading %.1f deg  [%s]",
                     odo.xCm, odo.yCm, odo.headingDeg, odo.status));
             telemetry.update();
@@ -1046,6 +1146,14 @@ public class MainAuto extends LinearOpMode {
             cameraExposure.restoreCameraAuto(visionPortal);   // the next OpMode gets the camera's own automatic back
             visionPortal.close();
         }
+    }
+
+    // The look is over: move the odometry to where the AprilTags say the robot is (if the pictures are good).
+    static void correctOdometry(TagPositionFix tagFix, PedroOdometry odo, GoToPose controller, double autoSeconds) {
+        if (tagFix.finish(odo)) {
+            controller.reset();   // the position jumped: that is not a speed
+        }
+        RobotLog.ii("MainAuto", "AprilTag correction: %s, t=%.1f s", tagFix.note, autoSeconds);
     }
 
     // Does this picture show the cell's tags? (TIP_ANY_GROUP_COUNTS: any tag group counts.)

@@ -1,6 +1,6 @@
 ---
 tags: [how-to, setup, git]
-updated: 2026-12-09
+updated: 2026-12-18
 ---
 # Sync the Other Computer
 
@@ -12,7 +12,7 @@ Claude does the steps in `SYNC_OTHER_COMPUTER.md` (repo root). If that file is n
 
 ## What happens, in short
 1. This computer's own unsaved work goes onto a **backup branch** first (nothing gets thrown away).
-2. `git fetch` + switch to the newest branch (on 2026-12-09: `claude/friendly-pasteur-3fdk7o`) + `git pull`.
+2. `git fetch` + switch to `master` (the one branch for both computers since 2026-12-18) + `git pull`.
 3. One **online build** downloads the new libraries (Panels, since 2026-12-08).
 4. You: Android Studio → **File → Sync Project with Gradle Files**, and **don't** accept an AGP upgrade ([[Upgrade SDK and Pedro]]).
 5. You, with the robot on: **Connect robot**, Run ▶, and open **Panels** at http://192.168.43.1:8001 in Edge / Chrome ([[Pedro Pathing]]).

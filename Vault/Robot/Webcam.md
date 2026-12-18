@@ -1,6 +1,6 @@
 ---
 tags: [robot, hardware, sensor, vision]
-updated: 2026-12-11
+updated: 2026-12-16
 ---
 # Webcam
 
@@ -65,3 +65,8 @@ The team bought a **Logitech BRIO 105** because the old webcam's exposure could 
 - White balance: unchanged.
 - **The picture was upside down** (the camera is mounted the other way round): `PICTURE_ROTATE_180` = true turns every picture 180° before the AprilTag finder and the DS Camera Stream. If it is then right side up but mirrored (text backwards): `PICTURE_ROTATE_180` false, `PICTURE_MIRROR` true.
 - **Still to do:** the lens is different, so `TAG_LENS_FX/FY` (290, an estimate for the old camera) is probably wrong → AprilTag **distances** are off (the aim left / right is not affected much). Measure: a tag group at a known distance, compare.
+
+## New mount (2026-12-16)
+**New camera mount since 2026-12-16** (looks lower, camera the other way up): `CAMERA_DOWN` 0.06 (first guess, was 0), `CAMERA_UP` 0.41 (set at the shooting spot 2026-12-16, about 58.5° up; was 0.27), `PICTURE_ROTATE_180` false (was true). Check the Camera Stream, then run [[Camera Calibration]].
+
+**Lens position (team's CAD, mount v21 = v22, 2026-12-16):** level, 23.37 cm in front of the turning center, 0.86 cm to the RIGHT, 30.9 cm above the floor; tilt axis 3.0 cm behind the lens, so `TagPositionFix` works out forward = 20.37 + 3.0 × cos(tilt) (`CAMERA_AXIS_FORWARD_CM`, `LENS_FROM_AXIS_CM`, `CAMERA_LEFT_CM` −0.86). If the camera ever sits upside down again (`PICTURE_ROTATE_180` true), the lens is ~1.2 cm to the LEFT instead.

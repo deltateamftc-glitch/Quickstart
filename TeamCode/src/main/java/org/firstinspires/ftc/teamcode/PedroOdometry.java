@@ -20,8 +20,9 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 //   (0, 0) = the corner of tile A1 (bottom left), X = toward column F (right), Y = toward row 6 (away from the audience),
 //   heading 0 = facing +X (toward the blue wall), + = counterclockwise. One tile = 60.96 cm, the field = 365.76 cm.
 // At INIT the Pinpoint is reset, then told "you are at the chosen start position" (setFieldPoseCm). From then on it
-// counts in field coordinates by itself: X / Y / heading here ARE the field position. Nothing else corrects it
-// (the AprilTag position fix was removed on 2026-12-08 until the odometry is proven right).
+// counts in field coordinates by itself: X / Y / heading here ARE the field position. Since 2026-12-16 the AprilTags
+// correct X / Y at the shooting spots (teamcode/TagPositionFix): the correction is added on top here (correct()), the
+// Pinpoint itself is never reset in a match.
 public class PedroOdometry {
 
     public static final double CM_PER_INCH = 2.54;
@@ -38,6 +39,8 @@ public class PedroOdometry {
 
     // Results of the last update().
     public double xCm, yCm, headingDeg, turnRateDegPerS;
+    // AprilTag correction so far (2026-12-16): already included in xCm / yCm.
+    public double correctionXCm = 0, correctionYCm = 0;
     public GoBildaPinpointDriver.DeviceStatus status = GoBildaPinpointDriver.DeviceStatus.NOT_READY;
     public int badReads = 0;
     public int badReadsInARow = 0;
@@ -82,10 +85,13 @@ public class PedroOdometry {
     // counting, and its gyro was calibrated at the auto's INIT, so we just keep reading it. Position AND heading stay
     // exactly where the auto left them (no zeroing, no new gyro calibration). Returns false if the Pinpoint isn't
     // READY: then use reset() + setFieldPoseCm() instead.
-    public boolean continueWithoutReset(LinearOpMode opMode) {
+    // correctionX / Y = the AprilTag correction the auto ended with (the Pinpoint itself doesn't know about it).
+    public boolean continueWithoutReset(LinearOpMode opMode, double correctionX, double correctionY) {
         if (pinpoint == null) {
             return false;
         }
+        correctionXCm = correctionX;
+        correctionYCm = correctionY;
         pinpoint.setErrorDetectionType(GoBildaPinpointDriver.ErrorDetectionType.LOCAL_TEST);
         if (localizer == null) {
             // resetMode NONE: making the localizer does not touch the position (it only writes the same settings).
@@ -137,6 +143,8 @@ public class PedroOdometry {
         if (localizer == null) {
             return;
         }
+        correctionXCm = 0;   // a new position: the old AprilTag correction means nothing any more
+        correctionYCm = 0;
         pinpoint.setErrorDetectionType(GoBildaPinpointDriver.ErrorDetectionType.NONE);
         localizer.setPose(new Pose(xCmNew / CM_PER_INCH, yCmNew / CM_PER_INCH, Math.toRadians(headingDegNew)));
         for (int i = 0; i < 10 && !opMode.isStopRequested(); i++) {
@@ -148,6 +156,14 @@ public class PedroOdometry {
         }
         pinpoint.setErrorDetectionType(GoBildaPinpointDriver.ErrorDetectionType.LOCAL_TEST);
         driftStartNanos = 0;   // the heading jumped on purpose: start the creep check again
+    }
+
+    // Moves the position by this much from now on (AprilTag correction, field cm). The heading is not touched.
+    public void correct(double dxCm, double dyCm) {
+        correctionXCm += dxCm;
+        correctionYCm += dyCm;
+        xCm += dxCm;
+        yCm += dyCm;
     }
 
     // Once per loop: Pedro reads the Pinpoint and works out the pose.
@@ -165,8 +181,8 @@ public class PedroOdometry {
             badReadsInARow = 0;
         }
         Pose pose = localizer.pose();
-        xCm = pose.x() * CM_PER_INCH;
-        yCm = pose.y() * CM_PER_INCH;
+        xCm = pose.x() * CM_PER_INCH + correctionXCm;
+        yCm = pose.y() * CM_PER_INCH + correctionYCm;
         headingDeg = AngleUnit.normalizeDegrees(Math.toDegrees(pose.heading()));
         turnRateDegPerS = Math.toDegrees(localizer.velocity().omega);
         updateDriftCheck();

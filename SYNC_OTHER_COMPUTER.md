@@ -8,10 +8,8 @@ If the Quickstart folder does not exist yet, this is a brand-new computer: follo
 
 ## Which branch is "the latest"
 
-- **As of 2026-12-09 the newest code is on the branch `claude/friendly-pasteur-3fdk7o`**, not on `master`. It holds the Pedro Pathing odometry, the Pinpoint, Panels, auto shooting, the Vault and these docs. Most of it is not yet confirmed on the robot, so it has not been merged into `master` yet (team rule: `master` = robot-verified code).
-- If the user names a branch, use that one. Otherwise list the branches on GitHub, newest first, and show the user the top few before you switch:
-  `git for-each-ref --sort=-committerdate refs/remotes/origin --format="%(committerdate:short) %(refname:short) %(subject)"`
-- If this branch has been merged into `master` since then (`git branch -r --merged origin/master` lists it), use `master`.
+- **`master`, since 2026-12-18.** Both computers work on it and push after every change. The old `claude/friendly-pasteur-3fdk7o` is merged into it: if this computer is still on that branch, save its work (step 2), then switch to `master`.
+- If the user names another branch, use that one.
 
 ## Steps
 
@@ -73,5 +71,5 @@ If the Quickstart folder does not exist yet, this is a brand-new computer: follo
 ## Afterwards: working on both computers
 
 - **Before starting work: Git → Pull** (or `git pull`) on your branch. **After finishing: commit + push** (after asking), so the other computer can get it.
-- If both computers work on the **same branch**, always pull first and push when done, otherwise you get merge conflicts. Better: each job on its own `feature/...` branch (`CLAUDE.md` → "Working on two computers").
+- Both computers work on `master`: always pull first and push when done, otherwise you get merge conflicts.
 - To check that both computers are equal: `git fetch` and then `git status` on both; both should say "up to date with 'origin/<branch>'" with a clean working tree, and `git log -1 --oneline` should show the same commit.

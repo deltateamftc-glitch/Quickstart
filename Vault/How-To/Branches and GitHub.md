@@ -1,42 +1,28 @@
 ---
 tags: [how-to, git]
+updated: 2026-12-18
 ---
 # Branches and GitHub
 
 Repo: https://github.com/deltateamftc-glitch/Quickstart
 
-We work on **two computers** at the same time. Branches keep the work apart until it's ready.
-
-```mermaid
-%%{init: { 'gitGraph': { 'mainBranchName': 'master' } } }%%
-gitGraph
-    commit id: "robot-verified"
-    branch feature/servo-arm
-    checkout feature/servo-arm
-    commit id: "work"
-    commit id: "tested on robot"
-    checkout master
-    merge feature/servo-arm id: "Pull Request"
-```
+Since 2026-12-18 **both computers work on one branch: `master`**. Before that the work sat on `claude/friendly-pasteur-3fdk7o`, and unpushed changes on both computers had to be merged by hand.
 
 ## The rules
-- **`master` = the good code**: what worked on the robot and what we'd take to a match. Nobody works directly on it.
-- **Every new job gets its own branch**, started from an up-to-date `master`: `feature/<what-it-is>`. Claude cloud sessions make `claude/...` branches; same thing.
-- **Commit and push the branch often** so the other computer can get it.
-- **Merge into `master`** only when it compiles **and** works on the robot: open a **Pull Request** on GitHub (branch → `master`), check the changes, click **Merge**. Then everyone switches to `master` and pulls.
-- Before starting work: **Git → Pull**.
-- The robot runs **whatever branch was deployed last**.
+- **Before you start: Git → Pull.** On both computers, every time.
+- **After every finished change: commit + push.** Also at a competition, as soon as there is internet.
+- `master` = the **newest** code. What is not tried on the robot yet is in [[Robot Test Checklist]].
+- The robot runs **whatever was deployed last**, from either computer: commit what you deployed.
+- No new branches, unless we decide to try something big.
 
 ## Android Studio clicks
-The branch menu = the branch name in the top-left toolbar.
+The branch name is in the top-left toolbar. It must say `master`.
 
 | I want to… | Clicks |
 |---|---|
-| Start a new job | Switch to `master`, **Git → Pull**, then branch menu → **New Branch…** → name → **Create** |
-| Open a branch from the other computer | **Git → Fetch**, branch menu → **Remote Branches** → `origin/<name>` → **Checkout** |
+| Get the other computer's work | **Git → Pull…** → **Pull** |
 | Save my work to GitHub | **Git → Commit…** (Ctrl+K), then **Git → Push…** (Ctrl+Shift+K) → **Push** |
-| Get new `master` work into my branch | On your branch: **Git → Merge…** → `master` |
 
-Commit before switching branches. A **merge conflict** happens only if both branches changed the same lines; Claude can resolve those.
+**Push refused?** The other computer pushed in between. Pull first, then push again. If both changed the same lines (a **merge conflict**), ask Claude. Never use "Force Push".
 
-Related: [[Deploy to the Robot]], [[Use This Vault]]
+Related: [[Deploy to the Robot]], [[Sync the Other Computer]], [[Use This Vault]]

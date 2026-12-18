@@ -1,13 +1,13 @@
 ---
 tags: [todo, untested]
-updated: 2026-12-12
+updated: 2026-12-16
 ---
 # Robot Test Checklist
 
 Everything that compiles but hasn't been tried on the robot yet. Tick the box when it works (click it in reading view), then drop "(untested)" in `FEATURE_LIST.md` and the feature's note.
 
 ## Auto shooting, start positions, speed modes ([[Auto Shooting]], 2026-12-07j)
-- [ ] INIT: LB / RB go through KÉK 1, KÉK 2, PIROS 1, PIROS 2 on the DS; nothing moves
+- [ ] INIT: LB / RB go through KÉK POZ 1, KÉK POZ 2, PIROS POZ 1, PIROS POZ 2 on the DS; nothing moves
 - [ ] After START at each start position: left stick forward = away from the driver (red: toward column F, blue: toward column A)
 - [ ] "field pos" matches the real place on the field (tape measure) after a drive
 - [ ] RB = SPEED 2 (short buzz), LB = precise half power (long buzz)
@@ -160,3 +160,40 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] (12-12d) Arm DOWN 0.13 (1-2° lower) reaches the flower opening
 - [ ] (12-12d) Far spot (after the tip): now 4° more left (`SHOOT_AIM_TRIM_FAR_DEG` +1). Still right of the cell → +2 / +3; too far left → 0
 - [ ] (12-12d) Blue: KÉK 1 = rear wall E6, front toward the audience (PIROS 1 turned 180°); the auto should look exactly like red, seen from the blue wall
+- [ ] Main telemetry "intake m0 current" (2026-12-15): what is "[read .. ms]"? Did "loop" per second drop compared to before 12-15?
+- [x] Ball counter: pick up 1, 2, 3 balls one by one, "balls" must follow (works, 2026-12-15)
+- [x] 4th ball: after about 1 s short buzz, "FULL", `m0` stops (works, but the outermost ball could roll out: m3 nudge added 15b)
+- [x] 15b: 4th ball: `m3` spins 0.2 s at 0.7: not enough (team)
+- [x] 15c: 4th ball: `m3` 0.7 s at 1.0: too much (team)
+- [ ] 15e: 4th ball: `m3` spins 0.3 s at 1.0, then `m0` stops, no ball rolls out, none reaches the shooter
+- [x] 3 in, then 2 at once: long buzz, one ball pushed out (works, 2026-12-15; 2 s was too long, `m0` did not restart)
+- [ ] 15b: 5 balls: `m0` backwards only 0.1 s, exactly one ball out, then `m0` picks up again, and at 4 the nudge + FULL
+- [ ] DPAD UP shooting, then let it pick up again: the count starts from what is left
+- [ ] Weak battery (~12 V): note the 4-ball amps, compare with a full battery
+- [ ] DPAD RIGHT: counter OFF (long buzz), `m0` picks up again; ON (short buzz)
+- [x] [[Loop Map]] (15d): measured 2026-12-15 (25.5 ms / loop, see the note)
+- [ ] 15f faster loop: "loop" per second up (goal ~60)? Driving, heading hold, point turning and go home feel the same? Shooter still AT SPEED? Then a new [[Loop Map]] (pull the log for Claude)
+- [ ] 15g autos: telemetry "balls" = "4 (assumed)" at START, 0 after the shot, counts during the garden pickup; with 4 picked up: m3 nudge, m0 stops, it skips to "back out" (log tag MainAuto). Roll a 5th ball into the corner: it must not come in.
+- [ ] 15g Main with balls already inside: "not counting until the first shot"; after the first shot it counts normally
+
+## 2026-12-16: new shooter, camera mount, spots, AprilTag correction (in this order)
+- [ ] Camera Stream during INIT: picture right side up, text not mirrored (`PICTURE_ROTATE_180`)
+- [ ] CIRCLE in Main: UP really is higher than DOWN, no buzzing / end stop at 0.38
+- [ ] RT at low risk first (hand on LEFT TRIGGER): near spot (102, 74) = 20 cm left of and 13 cm beyond the tile corner B1/C1/B2/C2, facing the cell; far spot = its mirror image (102, 291.8)
+- [ ] `SHOOTER_RPM` 2450 and `SHOOT_AIM_TRIM_DEG` from the new spot
+- [x] [[Camera Calibration]]: measured 2026-12-16, numbers in `TagPositionFix.java`
+- [ ] New "Kamera kalibráció" from PIROS POZ 1, SQUARE, stand still: "ellenőrzés" under 3 cm
+- [ ] Main: RT at the shooting spot, the AprilTag line shows a small correction and the shot still goes in
+- [ ] After calibrating: push the robot 10 cm by hand with the wheels lifted, RT: "AprilTag correction" shows ~10 cm and it shoots from the right place
+- [ ] Same on BLUE: the correction must not be bigger than on red
+- [ ] Tip check still works from the new spot ([[Tip Check Test]])
+- [ ] From the near spot to the far one (auto after a tip, RT): it goes out beside the HIVE and back in, ~6 cm or more from the legs. Finger on STOP
+- [ ] POZ 2 → 1st spot: passes the flower on the side wall without touching
+- [ ] KÉK POZ 1 (E6, rear wall): the auto does exactly what it does from PIROS POZ 1
+- [ ] After INIT on POZ 1 the Panels circle is fully inside the field (on 12-16 it was half outside the audience wall)
+
+## 2026-12-18: laptop + PC merged (the combination is new)
+- [ ] "Auto kamerával" from PIROS POZ 1, finger on STOP: both shots, flower, back out, PARK all fit in 30 s (AprilTag stops + flower are together for the first time). Too late → lower `PARK_LATEST_START_CAMERA_S` (25)
+- [ ] From the new spot (102, 74) to the red wall flower, and from the far spot (102, 291.8) to the rear wall flower: nothing touched on the way
+- [ ] Aim at the near spot (`SHOOT_AIM_TRIM_DEG` −3) and at the far spot (`SHOOT_AIM_TRIM_FAR_DEG` +1) with the 75° shooter
+- [ ] At the flower the [[Intake]] stops at 4 balls (ball counter), then it still backs out and parks

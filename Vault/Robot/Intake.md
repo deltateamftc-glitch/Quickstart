@@ -1,6 +1,6 @@
 ---
 tags: [robot, hardware, intake, untested]
-updated: 2026-12-11
+updated: 2026-12-15
 ---
 # Intake
 
@@ -23,6 +23,8 @@ flowchart LR
 - **Pickup**: **only stage 1** (`m0`) pulls balls in (since 2026-11-30). Stages 2 and 3 stay still, so balls don't go further yet.
 - **Shooting**: all three feed the balls into the shooter, steadily, until DPAD UP again. Each stage has its own power (table above).
 - **Arm DOWN = pickup** (since 2026-12-07): while the [[Arm Servos sL sR|ball arm]] is DOWN, `m0` spins at 0.7 by itself (`ARM_DOWN_INTAKE_POWER`). Shooting always wins. (The [[Ball Grab]], which also ran the pickup, is only in [[Secondary TeleOp]] now.)
+- **Current readout + BALL COUNTER** (2026-12-15, works; 15b changes untested): [[Main TeleOp]] shows "intake m0 current" (amps, peak, battery volts, how long the read took) and "balls". `teamcode/BallCounter.java` counts the balls from `m0`'s current while it picks up (the 2nd / 3rd stages stand still, so the balls queue up against `m0`). Team-measured at 0.7 power: 0 balls 0.6-0.7 A, 1: 0.9-1.0, 2: 1.15-1.25, 3: 1.4-1.5, 4: 2.1-2.3, 5: above 2.5. Limits halfway between them (`BALL_MIN_AMPS` 0.80 / 1.08 / 1.33 / 1.80 / 2.40). One reading of 1.80+ = a ball came in: `m0` keeps spinning 1 s (`CHECK_S`), then the median of that second decides: **4 = `m3` (2nd stage) pushes the balls up at 1.0 for 0.3 s while `m0` still spins at 0.7** (15e; 0.2 s at 0.7 was not enough, 0.7 s too much) (else the outermost ball could roll back out), **then FULL, `m0` stops** (short buzz); **5 = `m0` backwards 0.1 s** (`FLUSH_ONE_S`, -0.7; 2 s was too much) to push one out (long buzz), **then it picks up and counts again** (2026-12-15b; it used to stay stopped). Team-tested 2026-12-15: counting and the push-out work; less = a spike, keeps counting. Shooting or a DPAD DOWN flush starts the count over. DPAD RIGHT = counter on / off. Every decision goes to the robot log (tag MainTeleOp) with the amps and battery volts. **Since 2026-12-15g (untested):** Main starts counting only after the first shot / DPAD DOWN flush (balls left from before can't be counted right), and both autos use it too, without the push-out: 4 preloaded assumed, 0 after a shot, the garden pickup ends at 4 (see [[Main Auto]]).
+- **Battery voltage and the current:** a DC motor's current is set by its load (torque), not by the voltage: with a weaker battery `m0` spins slower at the same power but draws about the same current for the same balls (the team's guess "weaker battery = more amps" fits things like phone chargers, not motors). So the limits are not voltage-corrected. To check: note the 4-ball amps on a full and on a weak battery.
 - If a wheel pushes the wrong way, flip its `..._DIRECTION` constant (FORWARD ↔ REVERSE). Nothing else changes.
 
 > [!note] Encoder ports

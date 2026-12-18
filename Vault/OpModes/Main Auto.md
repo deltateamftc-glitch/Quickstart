@@ -2,7 +2,7 @@
 tags: [opmode, experimental, autonomous, odometry, untested]
 file: TeamCode/src/main/java/org/firstinspires/ftc/teamcode/experimental/MainAuto.java
 ds-name: Auto kamerával / Auto kamera nélkül
-updated: 2026-12-12
+updated: 2026-12-16
 ---
 # Main Auto
 
@@ -39,8 +39,16 @@ Two autonomous OpModes (30 s), group "Auto" (the Autonomous list), both untested
 ## Blue
 The field is **point-symmetric** (turned 180° around its middle; game manual Figure 10-2 and the Panels field view): the blue GARDEN is in the **F6** corner along the rear wall, the blue LOADING ZONE is on the blue wall near the audience (Y ~64-122), and the blue cell that starts UP is **D4** (far). So for a blue start the whole red path is **turned 180°** (X → 365.76 − X, Y → 365.76 − Y, heading + 180, `reflectForBlue`). Until 2026-12-10h it was only mirrored left ↔ right, which sent the blue robot to the F1 corner (no pollen there) and shot into D3 (down at the start). **Since 2026-12-12d KÉK 1 = PIROS 1 turned 180° (rear wall, E6, facing the audience)**; before it was the F1 corner at the audience wall, which is not PIROS 1's blue twin (a ~2.6 m first drive, the blue auto started wrong). KÉK n now always = PIROS n turned, so from the blue drivers' wall everything looks exactly like red from the red wall.
 
+## Ball counter (2026-12-15g, untested)
+The same [[Intake]] ball counter as Main (`teamcode/BallCounter`, from `m0`'s current), in **auto mode** (`new BallCounter(false)`):
+- At START it **assumes the 4 preloaded balls**, no measuring (they sit deep in the robot, the current can't see them).
+- Every shot = **0 balls** (no measuring while feeding).
+- The pickup after a shot counts from 0 (0.6 s after `m0` starts). The tip check's `m0` pause = it counts again 0.6 s after `m0` restarts.
+- **4 balls (or more)** = `m3` nudges them up (1.0, 0.3 s), `m0` stops (FULL), and the garden **pickup steps that are left are skipped** (line up, down to the wall, along the row, wait), on to "back out". **No push-out** in the auto: 5 is never let in (a ball rolling into the corner made it 5 before). `m0` stays stopped until the next shot.
+- Switch: `BALL_COUNT_ON`. Telemetry "balls" (+ "FULL at .. s: skipped .. pickup steps"); robot log tag MainAuto.
+
 ## How it works
-- Same INIT as [[Main TeleOp]]: Pinpoint reset + gyro calibration (**robot still**), **LB / RB** = start position (KÉK 1, KÉK 2, PIROS 1, PIROS 2), **TRIANGLE** = recalibrate. Nothing moves during INIT. The telemetry says which version runs.
+- Same INIT as [[Main TeleOp]]: Pinpoint reset + gyro calibration (**robot still**), **LB / RB** = start position (KÉK POZ 1, KÉK POZ 2, PIROS POZ 1, PIROS POZ 2), **TRIANGLE** = recalibrate. Nothing moves during INIT. The telemetry says which version runs.
 - At START: [[Shooter]] soft start + Main's speed controller, ball arm UP, intake `m0` on; with the camera version also the camera UP (tags).
 - Driving: the shared `GoToPose` controller with Main's `HOME_*` gains ([[Go Home Tuner]]) on the [[Pedro Pathing]] field position. Pedro's own follower is not tuned, so it is not used.
 - Shooting: the [[Intake]] stages feed at `m0` **0.7**, `m3` + `m1` **1.0** (full power since 2026-12-11 against jams; `m1` was 0.5 until 12-10h, both 0.7 until 12-11), the robot holds the spot. A shot waits at most 3 s for AT SPEED (`SHOOTER_SPEED_WAIT_S`).
@@ -65,3 +73,8 @@ Related: [[Main TeleOp]], [[Auto Shooting]], [[AprilTag Aim]], [[Go Home Tuner]]
 - **Shooter encoder check fixed (2026-12-12d):** the same as [[Main TeleOp]]'s since 2026-12-11: plain power only after the speed reads < 10 % for 1 s in a row, speed control back at 30 %; each switch in the robot log (tag MainAuto) and "[encoder dropped out / came back N x]" in the telemetry. Before, ONE low reading switched the rest of the auto to plain power (short shots).
 - **Flower order changed (2026-12-12c, team):** right after the second shot: **arm DOWN + intake on**, then **line up** `FLOWER_LINEUP_EXTRA_CM` (25) in front of the final point facing the flower, then **slowly in** (`FLOWER_APPROACH_POWER` 0.25) to the final point; if that takes more than 3 s it just stops there (never keeps pushing). Before, it drove straight to the final point and only then lowered the arm. `ARM_REACH_CM` 20 → 10 (the team: with `FLOWER_GAP_CM` 5 it still stopped ~10 cm too far).
 - **2026-12-12d (team):** flower 10 cm deeper (`FLOWER_GAP_CM` 0 → −10: it presses against the flower at 0.25 power for `FLOWER_APPROACH_TIMEOUT_S`, wheels may slip), then **PARK**: back straight out to the line-up point (arm still DOWN, `FLOWER_BACK_OUT_POWER` 0.4), arm UP, into the loading zone (same `PARK_*` as the no-camera auto; the wall via point only when coming from below it). Time guard `PARK_LATEST_START_CAMERA_S` 25 s jumps to the back-out + park. Arm DOWN 0.14 → 0.13. If the auto still ends with the arm DOWN, [[Main TeleOp]] starts with it DOWN (`AutoPoseHandoff.saveArm`; going UP at the flower caught its top). Far spot (after the tip): own trim `SHOOT_AIM_TRIM_FAR_DEG` +1 (4° more left). KÉK 1 = PIROS 1 turned 180°.
+
+## 2026-12-16
+- **Since 2026-12-16 (new 75° shooter; was 60°; the team drew the spot): red near = (102, 74) / 58° (moved by the team in 12-16f; first the tile corner B1/C1/B2/C2 (121.9, 61) / 72°), red far = its mirror image (102, 291.8) / −58°; blue = red turned 180° (worked out in code from `RED_NEAR_*`, so red and blue can not differ). `SHOOTER_RPM` 2450 (was 2550). The −3° trim is still from the old shooter. On the way to a spot the robot goes around the HIVE legs (`teamcode/HiveRoute.java`, lane at X 72 cm); it does not know other robots.**
+- **AprilTag odometry correction (2026-12-16, `teamcode/TagPositionFix.java`, ON since 2026-12-16d with the team's first calibration, not yet checked in a shot):** at the shooting spot, before feeding, the robot stands still ~0.5 s (m0 paused), reads the tags of the cell it shoots into, moves the odometry X / Y there (weight 0.7, max 30 cm, median of 6 pictures; heading always from the gyro), drives the last few cm, then feeds. Main (RT) and "Auto kamerával" (baseline look + tip check). Calibrate with DS "Kamera kalibráció" (`experimental/CameraCalibration.java`).
+- **Start positions since 2026-12-16:** only POZ 1 and POZ 2, the same for both alliances, each in the middle of its tile with its back to the wall: red B1 / A4, blue E6 / F3. Blue is worked out from red (`RED_POZ1_*`, `RED_POZ2_*` in Main; the autos use Main's list). The whole field incl. the flowers is the same when turned 180° (not mirrored), so the same POZ runs the same auto on both sides. Before, KÉK 1 was the F1 corner, which had no red twin. Picture: `Vault/Robot/images/start_positions.svg` / `.png`. Rules checked in manual TU13, G304.

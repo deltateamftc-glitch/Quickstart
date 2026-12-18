@@ -42,7 +42,7 @@ With the camera UP the telemetry shows one line per group in view, e.g.
 **Plan:** put the robot on the spot where it shoots best, write down distance / bearing / tag yaw, and give them to Claude. The robot can then drive / turn until it reads the same numbers.
 
 > [!note] Lens numbers are estimates
-> There is no measured lens calibration for our webcam at 320x240, so `TAG_LENS_FX/FY` (290) are estimates. Distances may be off by some %, but always the same way, so the target numbers still work. **If `TAG_LENS_*` changes, read the target numbers again.**
+> There is no measured lens calibration for our webcam at 320x240, so `TAG_LENS_FX/FY` (380 since 2026-12-16, worked out from the team's "Kamera kalibráció"; was 290) are estimates. Distances may be off by some %, but always the same way, so the target numbers still work. **If `TAG_LENS_*` changes, read the target numbers again.**
 
 ## How the aim behaves
 - Group in view: turns with the same aim settings as the ball grab (`AIM_KP`, `AIM_TOLERANCE_PX` 10 px, `AIM_MIN_POWER`, `MAX_AIM_TURN_POWER`).

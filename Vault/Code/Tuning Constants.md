@@ -1,6 +1,6 @@
 ---
 tags: [code, tuning]
-updated: 2026-12-12
+updated: 2026-12-16
 ---
 # Tuning Constants
 
@@ -10,6 +10,16 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | Constant | Value | What it does |
 |---|---|---|
 | `INTAKE_POWER` | 0.7 | Pickup power (only `m0`, the 1st stage) |
+| `INTAKE_CURRENT_READ_S` | 0.2 | How often (s) Main reads `m0`'s current for the telemetry (2026-12-15); each read is an extra hub trip, not part of the bulk read |
+| `DRIVE_POWER_SEND_STEP` / `SHOOTER_POWER_SEND_STEP` | 0.01 / 0.005 | Main sends a new drive / shooter motor power only when it moved this much (exact 0 and ±1 always); each send is ~2 ms of hub time (2026-12-15f) |
+| `TELEMETRY_PERIOD_S` | 0.1 | Main builds and sends the telemetry (DS + Panels) only this often (2026-12-15f) |
+| `BALL_COUNT_AT_START` | true | Main: the ball counter is on from START (DPAD RIGHT switches it) |
+| `BALL_COUNT_WAITS_FOR_FIRST_SHOT` | true | Main: the counter starts only after the first shot / DPAD DOWN flush (balls left from before; 2026-12-15g) |
+| `BALL_COUNT_ON` (MainAuto) | true | the autos' ball counter (4 preloaded assumed, 0 after a shot, pickup ends at 4; 2026-12-15g) |
+| `BallCounter.BALL_MIN_AMPS` | 0, 0.80, 1.08, 1.33, 1.80, 2.40 | The lowest `m0` current (A) for 0 / 1 / 2 / 3 / 4 / 5 balls, at 0.7 power (team-measured 2026-12-15) |
+| `BallCounter.CHECK_S` / `FLUSH_ONE_S` / `FLUSH_ONE_POWER` | 1.0 / 0.1 / -0.7 | After a ball comes in: wait this long before deciding 4 / 5; 5 = `m0` backwards this long at this power, then pickup again (`FLUSH_ONE_S` 2.0 until 2026-12-15b: pushed out too much) |
+| `BallCounter.NUDGE_S` / `NUDGE_M3_POWER` | 0.3 / 1.0 | 4 balls: `m3` pushes the balls up this long at this power while `m0` still spins, then both stop (2026-12-15b; 0.2 s / 0.7 until 15c, not enough; 0.7 s in 15c too much) |
+| `BallCounter.SETTLE_S` / `COUNT_WINDOW` | 0.6 / 3 | `m0` start-up current ignored this long; counting = median of this many readings |
 | `M0_SHOOT_POWER` | 0.7 | `m0` (1st stage) power while shooting (team-set 2026-12-07) |
 | `M3_SHOOT_POWER` | 1.0 | `m3` (2nd stage) power while shooting (0.7 until 2026-12-11; full power because two balls side by side jammed the intake) |
 | `M1_SHOOT_POWER` | 1.0 | `m1` (3rd stage) power while shooting (0.5 until 12-10, 0.7 until 12-11, now full: jams) |
@@ -18,7 +28,7 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 ## Shooter ([[Shooter]])
 | Constant | Value | What it does |
 |---|---|---|
-| `SHOOTER_RPM` | 2550 | Target wheel speed at START (found with the bumpers, 2026-12-07) |
+| `SHOOTER_RPM` | 2450 | Target wheel speed at START. 2026-12-16, team: better from the new spot (2550 until then, old 60° shooter) |
 | `RPM_ADJUST_*` | commented out | The bumper rpm adjustment (+/− 50), commented out 2026-12-07 after 2550 was found. Remove the `//` on the lines marked RPM_ADJUST to use it again |
 | `SHOOTER_FULL_POWER` | false | true = plain full power, no speed control |
 | `SHOOTER_SPINUP_S` | 1.75 | (3.5 until 2026-12-12) Soft start: 0 → target rpm in this many seconds; the autos use Main's (since 2026-12-07k our own controller; the hub PIDF P 150 / I 5 / D 0 is gone) |
@@ -42,7 +52,7 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 ## Camera pitch ([[Camera Servos s2L s2R]])
 | Constant | Value | What it does |
 |---|---|---|
-| `CAMERA_DOWN` / `CAMERA_UP` | 0.0 / 0.27 | The two CIRCLE positions, in s2R numbers (DOWN = at START). UP: 0.4 too far up → 0.24 not far enough → 0.30 (2026-12-07) → 0.27 (2026-12-11, BRIO camera, 0.30 looked too far up). Main + Main Auto |
+| `CAMERA_DOWN` / `CAMERA_UP` | 0.06 / 0.38 | **2026-12-16 new mount, first guesses (were 0.0 / 0.27).** The two CIRCLE positions, in s2R numbers (DOWN = at START). UP: 0.4 too far up → 0.24 not far enough → 0.30 (2026-12-07) → 0.27 (2026-12-11, BRIO camera, 0.30 looked too far up). Main + Main Auto |
 | `CAMERA_S2L_OFFSET` | 0.03 | s2L gets s2R + this (in sync at s2R 0.10 = s2L 0.13) |
 | `CAMERA_S2L_REVERSED` / `CAMERA_S2R_REVERSED` | true / false | They face each other, so s2L turns the other way |
 
@@ -99,7 +109,7 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | `HOME_TURN_KP` / `KD` / `KS` / `MAX` | 0.012 / 0.0008 / 0.08 / 0.5 | The same for turning back to the INIT heading (per degree, per deg/s) |
 | `HOME_DONE_CM` / `HOME_DONE_DEG` | 1.5 / 1.5 | Arrived when this close, this straight and (almost) standing still |
 | `CAMERA_LIVE_VIEW` | false | Camera preview on the Control Hub's HDMI (costs processor time; the DS camera stream is separate) |
-| `CameraAutoExposure.PICTURE_ROTATE_180` / `PICTURE_MIRROR` | true / false | Turns the camera picture 180° (BRIO mounted upside down, 2026-12-11), before the tag finder and the DS stream |
+| `CameraAutoExposure.PICTURE_ROTATE_180` / `PICTURE_MIRROR` | false / false | **false since 2026-12-16 (new mount).** Turns the camera picture 180° (BRIO mounted upside down, 2026-12-11), before the tag finder and the DS stream |
 | `CameraAutoExposure.CLIP_LEVEL` / `MAX_CLIPPED_SHARE` | 235 / 0.75 | Pixels this bright (window, lamp) are left out of the brightness measurement; only if more than 75 % of the picture is that bright does it darken (2026-12-11) |
 | `CameraAutoExposure.TARGET_BRIGHTNESS` / `MAX_EXPOSURE_MS` / `PICTURE_GAMMA` | 115 / 25 / 2.0 | Wanted median brightness; longest exposure before gain is used; JPEG curve used to size each step |
 
@@ -117,13 +127,14 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | `AUTO_POSE_MATCH_CM` / `_DEG` | 30 / 20 | (2026-12-12) after an auto the Pinpoint is kept without a reset; farther off than this from the auto's last pose = reset to that pose instead |
 | `SHOOT_AIM_TRIM_DEG` | −3 | (2026-12-12; 5 was too much) added to the AUDIENCE-cell spot (red C3, blue D4) heading; minus = the robot faces more RIGHT. `MainAuto` uses Main's value |
 | `SHOOT_AIM_TRIM_FAR_DEG` | +1 | (2026-12-12d) the FAR-cell spot (red C4, blue D3), a mirror image of the audience spot: the −3 turned it the wrong way (team: almost nothing went in, 3-5° more LEFT). +1 = 4° left of before; full mirror = +3. Plus = more LEFT. `aimTrimDeg(spot)` picks the trim |
-| `START_DEFAULT_INDEX` | 2 | PIROS 1 shown first |
+| `START_DEFAULT_INDEX` | 2 | PIROS POZ 1 shown first |
 | `RED_DRIVER_FORWARD_DEG` / `BLUE_DRIVER_FORWARD_DEG` | 0 / 180 | "Away from the driver" on the field per alliance |
-| `SPOT_X_CM` / `SPOT_Y_CM` / `SPOT_AIM_DEG` | 4 spots | Shooting spots (one per HIVE cell); red audience **(65, 68) / 45°** (the first spot; team chose it again on 2026-12-11 after trying (57, 81) / 38° and (37, 60) / 34°), the others point / mirror images: **measure** |
+| `SPOT_X_CM` / `SPOT_Y_CM` / `SPOT_AIM_DEG` | 4 spots | **Since 2026-12-16 (new 75° shooter; was 60°; the team drew the spot): red near = (102, 74) / 58° (moved by the team in 12-16f; first the tile corner B1/C1/B2/C2 (121.9, 61) / 72°), red far = its mirror image (102, 291.8) / −58°; blue = red turned 180° (worked out in code from `RED_NEAR_*`, so red and blue can not differ). `SHOOTER_RPM` 2450 (was 2550). The −3° trim is still from the old shooter. On the way to a spot the robot goes around the HIVE legs (`teamcode/HiveRoute.java`, lane at X 72 cm); it does not know other robots.** Before: Shooting spots (one per HIVE cell); red audience **(65, 68) / 45°** (the first spot; team chose it again on 2026-12-11 after trying (57, 81) / 38° and (37, 60) / 34°), the others point / mirror images: **measure** |
 | `SHOOTER_DIRECTION_DEG` | 0 | Which side the balls leave (0 = front / intake side, 180 = back): **check** |
 | `SHOOT_ARRIVE_CM` / `SHOOT_ARRIVE_DEG` | 2.0 / 1.5 | At the spot when this close / straight and still |
 | `PUSHED_CM` / `PUSHED_DEG` | 5.0 / 3.0 | Pushed this far while feeding = pause and drive back |
 | `SHOOT_DRIVE_TIMEOUT_S` / `SHOOT_RECOVER_TIMEOUT_S` / `SHOOTER_SPEED_WAIT_S` | 5 / 4 / 1 | Give-up times; max wait for AT SPEED |
+| `TagPositionFix.RED_NEAR_TAG_X_CM` / `_Y_CM`, `CAMERA_PITCH_UP_DEG`, `TAG_LENS_FX`, `CAMERA_AXIS_FORWARD_CM` / `LENS_FROM_AXIS_CM` / `CAMERA_LEFT_CM` | 149.4 / 136.4, 58.5, 380, 20.37 / 3.0 / −0.86 | Last three from the CAD (2026-12-16), the rest: AprilTag odometry correction (2026-12-16): fill in from [[Camera Calibration]]. NaN = correction off. |
 | *(AprilTag position fix constants: `TAG_FIELD_X/Y_CM`, `START_SIGMA_CM`, `ODO_VARIANCE_PER_CM`, `VISION_*`)* | removed | Removed from Main on 2026-12-08 with the camera position fix; see `teamcode/FieldLocalizer.java` (kept, unused) |
 | `CAMERA_PITCH_UP_DEG` / `CAMERA_FORWARD_CM` / `CAMERA_LEFT_CM` / `CAMERA_YAW_DEG` | 30 / 0 / 0 / 0 | Camera tilt at UP and place on the robot: **measure** |
 | `RUNAWAY_CM` | 30 | Auto shooting / go home stop if the robot gets this much farther from the target than it has been (2026-12-08; the power ramp `PowerRamp` was removed that day) |

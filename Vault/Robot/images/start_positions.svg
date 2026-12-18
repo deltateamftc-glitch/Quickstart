@@ -1,129 +1,111 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="885" height="935" viewBox="0 0 885 935" font-family="Segoe UI, Arial, sans-serif">
-  <!-- Generated 2026-12-08 from MainTeleOp START_* / SPOT_* (CODE_VERSION 2026-12-07k; KÉK 1 moved 2026-12-12d).
-       Scale: 1.6 px per cm, field (0,0) = corner of A1 at (150, 655.2), X right, Y up. -->
-  <rect width="885" height="935" fill="#ffffff"/>
-  <text x="442.6" y="30" text-anchor="middle" font-size="20" font-weight="bold" fill="#222">Indulási helyek – pálya felülnézetből (a közönség felől nézve)</text>
-
-  <!-- field -->
-  <rect x="150" y="70" width="585.2" height="585.2" fill="#ececec" stroke="#555" stroke-width="3"/>
-  <g stroke="#c4c4c4" stroke-width="1.5">
-    <line x1="247.5" y1="70" x2="247.5" y2="655.2"/><line x1="345.1" y1="70" x2="345.1" y2="655.2"/>
-    <line x1="442.6" y1="70" x2="442.6" y2="655.2" stroke="#999" stroke-dasharray="6 4"/>
-    <line x1="540.1" y1="70" x2="540.1" y2="655.2"/><line x1="637.7" y1="70" x2="637.7" y2="655.2"/>
-    <line x1="150" y1="557.7" x2="735.2" y2="557.7"/><line x1="150" y1="460.1" x2="735.2" y2="460.1"/>
-    <line x1="150" y1="362.6" x2="735.2" y2="362.6"/><line x1="150" y1="265.1" x2="735.2" y2="265.1"/>
-    <line x1="150" y1="167.5" x2="735.2" y2="167.5"/>
-  </g>
-  <!-- column letters / row numbers -->
-  <g font-size="15" font-weight="bold" fill="#666" text-anchor="middle">
-    <text x="198.8" y="62">A</text><text x="296.3" y="62">B</text><text x="393.8" y="62">C</text>
-    <text x="491.4" y="62">D</text><text x="588.9" y="62">E</text><text x="686.4" y="62">F</text>
-    <text x="137" y="611">1</text><text x="137" y="514">2</text><text x="137" y="416">3</text>
-    <text x="137" y="319">4</text><text x="137" y="221">5</text><text x="137" y="124">6</text>
-    <text x="748" y="611">1</text><text x="748" y="514">2</text><text x="748" y="416">3</text>
-    <text x="748" y="319">4</text><text x="748" y="221">5</text><text x="748" y="124">6</text>
-  </g>
-
-  <!-- alliance halves (light tint) -->
-  <rect x="150" y="70" width="292.6" height="585.2" fill="#d64545" opacity="0.05"/>
-  <rect x="442.6" y="70" width="292.6" height="585.2" fill="#2f6fd0" opacity="0.05"/>
-
-  <!-- driver stations -->
-  <rect x="70" y="70" width="34" height="585.2" rx="6" fill="#d64545"/>
-  <text transform="translate(93,362.6) rotate(-90)" text-anchor="middle" font-size="15" font-weight="bold" fill="#fff">PIROS versenyzők (A oszlop fala)</text>
-  <rect x="781" y="70" width="34" height="585.2" rx="6" fill="#2f6fd0"/>
-  <text transform="translate(792,362.6) rotate(90)" text-anchor="middle" font-size="15" font-weight="bold" fill="#fff">KÉK versenyzők (F oszlop fala)</text>
-  <text x="442.6" y="690" text-anchor="middle" font-size="16" font-weight="bold" fill="#444">▼ KÖZÖNSÉG ▼</text>
-
-  <!-- loading zones -->
-  <rect x="150" y="167.5" width="97.5" height="97.6" fill="#f2c94c" opacity="0.45" stroke="#c9a227" stroke-dasharray="5 3"/>
-  <text x="198.8" y="212" text-anchor="middle" font-size="12" fill="#6b5410">piros</text>
-  <text x="198.8" y="227" text-anchor="middle" font-size="12" fill="#6b5410">töltőzóna</text>
-  <rect x="637.7" y="508.9" width="97.5" height="97.5" fill="#f2c94c" opacity="0.45" stroke="#c9a227" stroke-dasharray="5 3"/>
-  <text x="686.4" y="553" text-anchor="middle" font-size="12" fill="#6b5410">kék</text>
-  <text x="686.4" y="568" text-anchor="middle" font-size="12" fill="#6b5410">töltőzóna</text>
-
-  <!-- flowers (wall seams) -->
-  <g fill="#b05cc7" stroke="#7a3290" stroke-width="2">
-    <circle cx="150" cy="460.1" r="13"/><circle cx="345.1" cy="70" r="13"/>
-    <circle cx="540.1" cy="655.2" r="13"/><circle cx="735.2" cy="265.1" r="13"/>
-  </g>
-  <g font-size="12" fill="#7a3290" font-weight="bold">
-    <text x="168" y="464">virág</text><text x="362" y="92">virág</text>
-    <text x="510" y="640" text-anchor="end">virág</text><text x="717" y="269" text-anchor="end">virág</text>
-  </g>
-
-  <!-- HIVE (approx.) -->
-  <rect x="393.8" y="313.8" width="97.6" height="97.6" fill="#fff" stroke="#333" stroke-width="2"/>
-  <line x1="442.6" y1="313.8" x2="442.6" y2="411.4" stroke="#333"/>
-  <line x1="393.8" y1="362.6" x2="491.4" y2="362.6" stroke="#333"/>
-  <g font-size="12" font-weight="bold" text-anchor="middle">
-    <text x="418.2" y="342" fill="#d64545">C4</text><text x="418.2" y="392" fill="#d64545">C3</text>
-    <text x="467" y="342" fill="#2f6fd0">D4</text><text x="467" y="392" fill="#2f6fd0">D3</text>
-  </g>
-  <text x="442.6" y="306" text-anchor="middle" font-size="12" fill="#333">HIVE (kb.)</text>
-
-  <!-- shooting spots (first guesses) + aim lines -->
-  <g stroke-width="2" stroke-dasharray="6 4" fill="none">
-    <line x1="254" y1="546.4" x2="410" y2="395" stroke="#d64545"/>
-    <line x1="254" y1="178.7" x2="410" y2="330" stroke="#d64545"/>
-    <line x1="631.3" y1="546.4" x2="475" y2="395" stroke="#2f6fd0"/>
-    <line x1="631.3" y1="178.7" x2="475" y2="330" stroke="#2f6fd0"/>
-  </g>
-  <g fill="none" stroke-width="2.5">
-    <circle cx="254" cy="546.4" r="9" stroke="#d64545"/><circle cx="254" cy="178.7" r="9" stroke="#d64545"/>
-    <circle cx="631.3" cy="546.4" r="9" stroke="#2f6fd0"/><circle cx="631.3" cy="178.7" r="9" stroke="#2f6fd0"/>
-  </g>
-  <g fill="#333" font-size="11">
-    <circle cx="254" cy="546.4" r="2.5"/><circle cx="254" cy="178.7" r="2.5"/>
-    <circle cx="631.3" cy="546.4" r="2.5"/><circle cx="631.3" cy="178.7" r="2.5"/>
-    <text x="232" y="572" text-anchor="middle">lövőhely C3</text><text x="232" y="166" text-anchor="middle">lövőhely C4</text>
-    <text x="626" y="572" text-anchor="end">lövőhely D3</text><text x="654" y="166" text-anchor="middle">lövőhely D4</text>
-  </g>
-
-  <!-- robots: 45.7 cm square, arrow = FRONT (intake side) -->
-  <g transform="translate(296.2,618.6) rotate(-90)">
-    <rect x="-36.6" y="-36.6" width="73.2" height="73.2" rx="6" fill="#f6d2d2" stroke="#d64545" stroke-width="3"/>
-    <polygon points="34,0 14,-14 14,14" fill="#d64545"/>
-  </g>
-  <text x="296.2" y="630" text-anchor="middle" font-size="20" font-weight="bold" fill="#a02b2b">P1</text>
-
-  <g transform="translate(186.6,313.8) rotate(0)">
-    <rect x="-36.6" y="-36.6" width="73.2" height="73.2" rx="6" fill="#f6d2d2" stroke="#d64545" stroke-width="3"/>
-    <polygon points="34,0 14,-14 14,14" fill="#d64545"/>
-  </g>
-  <text x="180" y="321" text-anchor="middle" font-size="20" font-weight="bold" fill="#a02b2b">P2</text>
-
-  <g transform="translate(589.0,106.6) rotate(90)">
-    <rect x="-36.6" y="-36.6" width="73.2" height="73.2" rx="6" fill="#d3e2f8" stroke="#2f6fd0" stroke-width="3"/>
-    <polygon points="34,0 14,-14 14,14" fill="#2f6fd0"/>
-  </g>
-  <text x="589.0" y="100" text-anchor="middle" font-size="20" font-weight="bold" fill="#1d4f9c">K1</text>
-
-  <g transform="translate(698.6,411.4) rotate(-180)">
-    <rect x="-36.6" y="-36.6" width="73.2" height="73.2" rx="6" fill="#d3e2f8" stroke="#2f6fd0" stroke-width="3"/>
-    <polygon points="34,0 14,-14 14,14" fill="#2f6fd0"/>
-  </g>
-  <text x="705" y="419" text-anchor="middle" font-size="20" font-weight="bold" fill="#1d4f9c">K2</text>
-
-  <!-- axes -->
-  <g stroke="#111" stroke-width="2" fill="#111">
-    <line x1="150" y1="655.2" x2="150" y2="655.2"/>
-    <circle cx="150" cy="655.2" r="4"/>
-  </g>
-  <text x="146" y="676" text-anchor="end" font-size="11" fill="#111">(0,0)</text>
-
-  <!-- legend -->
-  <g font-size="14" fill="#222">
-    <text x="40" y="722" font-weight="bold" font-size="15">Nevek INIT-ben (LB / RB vált):</text>
-    <text x="40" y="748"><tspan font-weight="bold" fill="#a02b2b">P1 = PIROS 1:</tspan> közönség felőli fal, B1 (a kert mellett, eleje a pálya felé)</text>
-    <text x="70" y="766" font-size="12" fill="#555">X 91 cm, Y 23 cm, 90° (a közönségtől el)  ← ez jelenik meg elsőként INIT-ben</text>
-    <text x="40" y="790"><tspan font-weight="bold" fill="#a02b2b">P2 = PIROS 2:</tspan> piros oldalfal, A4 (a virág és a töltőzóna között, eleje a pálya közepe felé)</text>
-    <text x="70" y="808" font-size="12" fill="#555">X 23 cm, Y 213 cm, 0° (a kék fal felé)</text>
-    <text x="40" y="832"><tspan font-weight="bold" fill="#1d4f9c">K1 = KÉK 1:</tspan> hátsó fal, E6 (a kék kert mellett, eleje a közönség felé) = PIROS 1 180°-kal elforgatva (2026-12-12d)</text>
-    <text x="70" y="850" font-size="12" fill="#555">X 335 cm, Y 23 cm, 90° (a közönségtől el)</text>
-    <text x="40" y="874"><tspan font-weight="bold" fill="#1d4f9c">K2 = KÉK 2:</tspan> kék oldalfal, F3 (a töltőzóna és a virág között, eleje a pálya közepe felé)</text>
-    <text x="70" y="892" font-size="12" fill="#555">X 343 cm, Y 152 cm, 180° (a piros fal felé)</text>
-    <text x="40" y="920" font-size="12" fill="#555">RB sorrend: PIROS 1 → PIROS 2 → KÉK 1 → KÉK 2 → (újra) · nyíl = robot eleje (intake) · 45,7 cm-es robot a falnál: a pontos számokat mérjétek le!</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="1028.096" height="1120" viewBox="0 0 1028.096 1120" font-family="Segoe UI, Arial, sans-serif">
+<!-- Drawn 2026-12-16 from MainTeleOp START_* / SPOT_* (CODE_VERSION 2026-12-16f). 2.1 px per cm. Field elements measured on the official field picture. -->
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="514.048" y="38" text-anchor="middle" font-size="26" font-weight="bold" fill="#222">Indulási helyek: POZ 1 és POZ 2</text>
+<text x="514.048" y="64" text-anchor="middle" font-size="15" fill="#555">felülnézet, a nézőtér felől nézve</text>
+<rect x="130.0" y="110.0" width="768.1" height="768.1" fill="#f1f1f1" stroke="#444" stroke-width="4"/>
+<path d="M258.0 110.0V878.1M130.0 750.1H898.1" stroke="#c2c2c2" stroke-width="1.5" fill="none"/>
+<path d="M386.0 110.0V878.1M130.0 622.1H898.1" stroke="#c2c2c2" stroke-width="1.5" fill="none"/>
+<path d="M514.0 110.0V878.1M130.0 494.0H898.1" stroke="#c2c2c2" stroke-width="1.5" fill="none"/>
+<path d="M642.1 110.0V878.1M130.0 366.0H898.1" stroke="#c2c2c2" stroke-width="1.5" fill="none"/>
+<path d="M770.1 110.0V878.1M130.0 238.0H898.1" stroke="#c2c2c2" stroke-width="1.5" fill="none"/>
+<text x="194.0" y="100" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">A</text>
+<text x="194.0" y="900.1" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">A</text>
+<text x="116" y="820.1" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">1</text>
+<text x="912.1" y="820.1" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">1</text>
+<text x="322.0" y="100" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">B</text>
+<text x="322.0" y="900.1" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">B</text>
+<text x="116" y="692.1" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">2</text>
+<text x="912.1" y="692.1" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">2</text>
+<text x="450.0" y="100" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">C</text>
+<text x="450.0" y="900.1" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">C</text>
+<text x="116" y="564.1" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">3</text>
+<text x="912.1" y="564.1" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">3</text>
+<text x="578.1" y="100" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">D</text>
+<text x="578.1" y="900.1" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">D</text>
+<text x="116" y="436" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">4</text>
+<text x="912.1" y="436" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">4</text>
+<text x="706.1" y="100" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">E</text>
+<text x="706.1" y="900.1" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">E</text>
+<text x="116" y="308" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">5</text>
+<text x="912.1" y="308" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">5</text>
+<text x="834.1" y="100" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">F</text>
+<text x="834.1" y="900.1" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">F</text>
+<text x="116" y="180" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">6</text>
+<text x="912.1" y="180" text-anchor="middle" font-size="17" font-weight="bold" fill="#777">6</text>
+<rect x="130.0" y="240.7" width="58.8" height="123.3" fill="#d0342c" fill-opacity=".12" stroke="#d0342c" stroke-width="3"/>
+<rect x="839.3" y="624.1" width="58.8" height="123.3" fill="#1f5fc4" fill-opacity=".12" stroke="#1f5fc4" stroke-width="3"/>
+<rect x="130.0" y="867.4" width="122.6" height="10.7" fill="#d0342c"/>
+<rect x="775.5" y="110.0" width="122.6" height="10.7" fill="#1f5fc4"/>
+<circle cx="138.4" cy="869.7" r="7" fill="#f5b942" stroke="#8a5a00"/>
+<circle cx="889.7" cy="118.4" r="7" fill="#f5b942" stroke="#8a5a00"/>
+<circle cx="153.9" cy="869.7" r="7" fill="#f5b942" stroke="#8a5a00"/>
+<circle cx="874.2" cy="118.4" r="7" fill="#f5b942" stroke="#8a5a00"/>
+<circle cx="169.5" cy="869.7" r="7" fill="#f5b942" stroke="#8a5a00"/>
+<circle cx="858.6" cy="118.4" r="7" fill="#f5b942" stroke="#8a5a00"/>
+<circle cx="185.0" cy="869.7" r="7" fill="#f5b942" stroke="#8a5a00"/>
+<circle cx="843.1" cy="118.4" r="7" fill="#f5b942" stroke="#8a5a00"/>
+<circle cx="143.7" cy="622.1" r="14" fill="#f3c26b" stroke="#7a4b00" stroke-width="2.5"/>
+<circle cx="143.7" cy="622.1" r="5" fill="#7a4b00"/>
+<circle cx="386.0" cy="123.7" r="14" fill="#f3c26b" stroke="#7a4b00" stroke-width="2.5"/>
+<circle cx="386.0" cy="123.7" r="5" fill="#7a4b00"/>
+<circle cx="642.1" cy="864.4" r="14" fill="#f3c26b" stroke="#7a4b00" stroke-width="2.5"/>
+<circle cx="642.1" cy="864.4" r="5" fill="#7a4b00"/>
+<circle cx="884.4" cy="366.0" r="14" fill="#f3c26b" stroke="#7a4b00" stroke-width="2.5"/>
+<circle cx="884.4" cy="366.0" r="5" fill="#7a4b00"/>
+<text x="163.6" y="627.1" font-size="13" fill="#7a4b00" font-weight="bold">virág</text>
+<text x="405.1" y="128.9" font-size="13" fill="#7a4b00" font-weight="bold">virág</text>
+<text x="621.4" y="865.5" font-size="13" fill="#7a4b00" font-weight="bold" text-anchor="end">virág</text>
+<text x="864.5" y="371" font-size="13" fill="#7a4b00" font-weight="bold" text-anchor="end">virág</text>
+<text x="159.4" y="299.7" text-anchor="middle" font-size="12" font-weight="bold" fill="#d0342c">töltő-</text>
+<text x="159.4" y="314.7" text-anchor="middle" font-size="12" font-weight="bold" fill="#d0342c">zóna</text>
+<text x="868.7" y="682.4" text-anchor="middle" font-size="12" font-weight="bold" fill="#1f5fc4">töltő-</text>
+<text x="868.7" y="697.4" text-anchor="middle" font-size="12" font-weight="bold" fill="#1f5fc4">zóna</text>
+<text x="193.0" y="859.2" text-anchor="middle" font-size="12" font-weight="bold" fill="#d0342c">piros kert</text>
+<text x="835.1" y="147.8" text-anchor="middle" font-size="12" font-weight="bold" fill="#1f5fc4">kék kert</text>
+<rect x="379.9" y="386.6" width="268.3" height="215.0" fill="#fff" stroke="#999" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="379.9" y="386.6" width="12.6" height="215.0" fill="#777"/>
+<rect x="635.6" y="386.6" width="12.6" height="215.0" fill="#777"/>
+<rect x="394.6" y="502.2" width="107.1" height="96.6" fill="#d0342c" fill-opacity="0.3" stroke="#d0342c" stroke-width="2"/>
+<text x="448.2" y="546.3" text-anchor="middle" font-size="17" font-weight="bold" fill="#d0342c">C3</text>
+<text x="448.2" y="569.4" text-anchor="middle" font-size="11" fill="#d0342c">induláskor FENT</text>
+<rect x="394.6" y="388.8" width="107.1" height="96.6" fill="#d0342c" fill-opacity="0.06" stroke="#d0342c" stroke-width="2"/>
+<text x="448.2" y="432.9" text-anchor="middle" font-size="17" font-weight="bold" fill="#d0342c">C4</text>
+<text x="448.2" y="456.0" text-anchor="middle" font-size="11" fill="#d0342c">lent</text>
+<rect x="526.9" y="502.2" width="107.1" height="96.6" fill="#1f5fc4" fill-opacity="0.06" stroke="#1f5fc4" stroke-width="2"/>
+<text x="580.5" y="546.3" text-anchor="middle" font-size="17" font-weight="bold" fill="#1f5fc4">D3</text>
+<text x="580.5" y="569.4" text-anchor="middle" font-size="11" fill="#1f5fc4">lent</text>
+<rect x="526.9" y="388.8" width="107.1" height="96.6" fill="#1f5fc4" fill-opacity="0.3" stroke="#1f5fc4" stroke-width="2"/>
+<text x="580.5" y="432.9" text-anchor="middle" font-size="17" font-weight="bold" fill="#1f5fc4">D4</text>
+<text x="580.5" y="456.0" text-anchor="middle" font-size="11" fill="#1f5fc4">induláskor FENT</text>
+<text x="514.0" y="380.4" text-anchor="middle" font-size="14" font-weight="bold" fill="#555">HIVE</text>
+<line x1="344.2" y1="722.7" x2="431.0" y2="583.8" stroke="#d0342c" stroke-width="2.5" stroke-dasharray="7 5"/>
+<circle cx="344.2" cy="722.7" r="20" fill="#d0342c" fill-opacity="0.15" stroke="#d0342c" stroke-width="4"/>
+<circle cx="344.2" cy="722.7" r="4" fill="#d0342c"/>
+<line x1="344.2" y1="265.3" x2="431.0" y2="404.2" stroke="#d0342c" stroke-width="2.5" stroke-dasharray="7 5"/>
+<circle cx="344.2" cy="265.3" r="20" fill="#d0342c" fill-opacity="0" stroke="#d0342c" stroke-width="2"/>
+<circle cx="344.2" cy="265.3" r="4" fill="#d0342c"/>
+<line x1="684.0" y1="265.3" x2="597.2" y2="404.2" stroke="#1f5fc4" stroke-width="2.5" stroke-dasharray="7 5"/>
+<circle cx="684.0" cy="265.3" r="20" fill="#1f5fc4" fill-opacity="0.15" stroke="#1f5fc4" stroke-width="4"/>
+<circle cx="684.0" cy="265.3" r="4" fill="#1f5fc4"/>
+<line x1="684.0" y1="722.7" x2="597.2" y2="583.8" stroke="#1f5fc4" stroke-width="2.5" stroke-dasharray="7 5"/>
+<circle cx="684.0" cy="722.7" r="20" fill="#1f5fc4" fill-opacity="0" stroke="#1f5fc4" stroke-width="2"/>
+<circle cx="684.0" cy="722.7" r="4" fill="#1f5fc4"/>
+<text x="411.4" y="756.3" font-size="13" font-weight="bold" fill="#d0342c">1. lövőhely</text>
+<text x="411.4" y="239.7" font-size="13" font-weight="bold" fill="#d0342c">2. lövőhely</text>
+<text x="616.8" y="239.7" font-size="13" font-weight="bold" fill="#1f5fc4" text-anchor="end">1. lövőhely</text>
+<text x="616.8" y="756.3" font-size="13" font-weight="bold" fill="#1f5fc4" text-anchor="end">2. lövőhely</text>
+<g transform="translate(321.9,830.0)"><g transform="rotate(-90)"><rect x="-48.0" y="-48.0" width="96.0" height="96.0" rx="5" fill="#fbdedb" stroke="#d0342c" stroke-width="4"/><polygon points="62.0,0 43.0,-15 43.0,15" fill="#d0342c"/></g><text y="1" text-anchor="middle" font-size="20" font-weight="bold" fill="#d0342c">POZ 1</text><text y="20" text-anchor="middle" font-size="14" fill="#d0342c">B1 csempe</text></g>
+<g transform="translate(178.1,430.0)"><g transform="rotate(0)"><rect x="-48.0" y="-48.0" width="96.0" height="96.0" rx="5" fill="#fbdedb" stroke="#d0342c" stroke-width="4"/><polygon points="62.0,0 43.0,-15 43.0,15" fill="#d0342c"/></g><text y="1" text-anchor="middle" font-size="20" font-weight="bold" fill="#d0342c">POZ 2</text><text y="20" text-anchor="middle" font-size="14" fill="#d0342c">A4 csempe</text></g>
+<g transform="translate(706.2,158.1)"><g transform="rotate(90)"><rect x="-48.0" y="-48.0" width="96.0" height="96.0" rx="5" fill="#d9e6fb" stroke="#1f5fc4" stroke-width="4"/><polygon points="62.0,0 43.0,-15 43.0,15" fill="#1f5fc4"/></g><text y="1" text-anchor="middle" font-size="20" font-weight="bold" fill="#1f5fc4">POZ 1</text><text y="20" text-anchor="middle" font-size="14" fill="#1f5fc4">E6 csempe</text></g>
+<g transform="translate(850.0,558.1)"><g transform="rotate(-180)"><rect x="-48.0" y="-48.0" width="96.0" height="96.0" rx="5" fill="#d9e6fb" stroke="#1f5fc4" stroke-width="4"/><polygon points="62.0,0 43.0,-15 43.0,15" fill="#1f5fc4"/></g><text y="1" text-anchor="middle" font-size="20" font-weight="bold" fill="#1f5fc4">POZ 2</text><text y="20" text-anchor="middle" font-size="14" fill="#1f5fc4">F3 csempe</text></g>
+<rect x="30" y="237.6" width="44" height="512.4" rx="6" fill="#d0342c"/><text transform="translate(58,494.0) rotate(-90)" text-anchor="middle" font-size="18" font-weight="bold" fill="#fff">PIROS versenyzők</text>
+<rect x="954.096" y="237.6" width="44" height="512.4" rx="6" fill="#1f5fc4"/><text transform="translate(970.096,494.0) rotate(90)" text-anchor="middle" font-size="18" font-weight="bold" fill="#fff">KÉK versenyzők</text>
+<text x="514.048" y="928.1" text-anchor="middle" font-size="19" font-weight="bold" fill="#333">▼ NÉZŐTÉR ▼</text>
+<text x="514.048" y="84" text-anchor="middle" font-size="14" fill="#777">hátsó fal</text>
+<text x="60" y="966.1" font-size="16" fill="#222"><tspan font-weight="bold" fill="#d0342c">PIROS POZ 1:</tspan> B1 csempe közepe, háttal a nézők felőli falnak, a piros kert mellett</text>
+<text x="60" y="992.1" font-size="16" fill="#222"><tspan font-weight="bold" fill="#d0342c">PIROS POZ 2:</tspan> A4 csempe közepe, háttal a piros oldalfalnak, a virág és a töltőzóna között</text>
+<text x="60" y="1018.1" font-size="16" fill="#222"><tspan font-weight="bold" fill="#1f5fc4">KÉK POZ 1:</tspan> E6 csempe közepe, háttal a hátsó falnak, a kék kert mellett</text>
+<text x="60" y="1044.1" font-size="16" fill="#222"><tspan font-weight="bold" fill="#1f5fc4">KÉK POZ 2:</tspan> F3 csempe közepe, háttal a kék oldalfalnak, a virág és a töltőzóna között</text>
+<text x="60" y="1076.1" font-size="14" fill="#555">Nyíl = a robot eleje (felszedő). A robot háta érjen a falhoz, két oldalt egyforma hely (kb. 7,5 cm) maradjon a csempe széléig.</text>
 </svg>

@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
-// NOT USED SINCE 2026-12-08, kept for later: Main now gets its field position from Pedro (teamcode/PedroOdometry), with
+// NOT USED SINCE 2026-12-08 (since 2026-12-16 teamcode/TagPositionFix does the camera correction). Main now gets its field position from Pedro (teamcode/PedroOdometry), with
 // no AprilTag position fix until the odometry is proven right. This is the old "odometry + AprilTag fix" mix, for when
 // the camera correction comes back.
 //
