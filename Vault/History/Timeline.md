@@ -1,6 +1,6 @@
 ---
 tags: [history]
-updated: 2026-12-12
+updated: 2026-12-16
 ---
 # Timeline
 
@@ -63,3 +63,18 @@ What happened when, 2026–27 season. The full detail is in `FTC_HANDOFF.md`.
 - **12-12** (later) Aim trim back to **3°** (5° was too much). [[Main Auto]] "Auto kamerával": after the second shot, to our **nearest flower**, facing it, 30 cm gap (`FLOWER_GAP_CM`), arm DOWN + intake. Untested.
 - **12-12** (later) [[Shooter]] spin-up about twice as fast: ramp 1.75 s (was 3.5), soft P 0.0015 (was 0.0005), in [[Main TeleOp]] and both autos; telemetry "at speed after X s". Untested.
 - **12-12** (later) [[Main Auto]]: the old shooter encoder check (one low reading = plain power for the rest of the auto) replaced with Main's fixed one. Untested.
+- **12-15** [[Main TeleOp]] telemetry: new line **"intake m0 current"** (amps of the 1st [[Intake]] wheel + peak since START, read 10x a second).
+- **12-15** (later) **Ball counter** without a sensor: `teamcode/BallCounter.java` counts the balls from `m0`'s current (team-measured ranges); 4 = `m0` stops, 5 = `m0` backwards 2 s (one out). DPAD RIGHT = on / off. Current read 5x a second (loop dropped to ~30 / s, cause not clear yet: the read time is now on the DS).
+- **12-15** (evening) Team tested the ball counter: **counting and the 5-ball push-out work**. Fixes (15b): after pushing one out the pickup starts again (it stayed stopped); push-out 2 s → **0.1 s** (2 s pushed out too much); at 4 balls **`m3` pushes the balls up for 0.2 s at 0.7** while `m0` still spins, then stop (the outermost ball could roll back out of the [[Intake]]).
+- **12-15** (late, 15c) Ball counter nudge at 4 balls: `m3` now **1.0 for 0.7 s** (0.7 for 0.2 s was not enough); `m0` stays 0.7.
+- **12-15** (late, 15d) Loop speed had dropped to ~30 / s already before the m0 current read. New **[[Loop Map]]** (`LoopProfiler`): Main logs every 2 s how many ms each part of the loop takes (tag LoopMap). Current read back to 0.2 s (the 0.4 on disk was meant for the nudge time).
+- **12-15** (15e) Ball counter nudge at 4 balls: `m3` 1.0 for **0.3 s** (0.7 s was too much).
+- **12-15** (15e) First [[Loop Map]]: 25.5 ms / loop = 39 loops / s; 83 % is hub / Pinpoint traffic: drive motor powers 8.1 ms, Pinpoint 6.1 ms, shooter 5.7 ms. The m0 current read is only 0.3 ms.
+- **12-15** (15f) **Faster loop** from the [[Loop Map]]: drive / shooter power sent only on a real change (0.01 / 0.005), telemetry only 10x a second. Expected ~15 ms / loop, not measured yet.
+- **12-15** (15g) **Ball counter in the autos** (4 preloaded assumed, 0 after a shot, the garden pickup stops at 4 and goes on; no push-out in the auto) and **Main counts only after the first shot / flush**. Untested.
+- **12-16** The ball counter work (desktop) and the competition changes (laptop) brought together. **New shooter (75°)** and **new camera mount**: new shooting spots ([[Auto Shooting]]), camera angles 0.06 / 0.38, picture no longer turned. **AprilTags correct the odometry's drift** at the shooting spot, after calibrating with [[Camera Calibration]]. Untested.
+- **12-16** (later) The team drew the real shooting spot: the tile corner B1/C1/B2/C2, **2450 rpm**. Start positions are now **POZ 1 / POZ 2**, blue = red turned 180° ([[Auto Shooting]], new picture). RT and the autos go around the HIVE's legs (`HiveRoute`).
+- **12-16** (later) Lens position from the CAD put into `TagPositionFix` ([[Webcam]]).
+- **12-16** (evening) First [[Camera Calibration]] on the robot. Its formula was too sensitive, worked out again by hand: tags at (149.4, 136.4), camera 58.5° up, lens 380, `CAMERA_UP` 0.41. **The AprilTag odometry correction is ON.** The calibration OpMode now checks itself.
+- **12-16** (evening) [[Shooter]] 2450 → **2350 rpm** (`SHOOTER_RPM`, Main and both autos).
+- **12-16** (evening, later) The team moved the shooting spot to **(102, 74) / 58°** (light blue circle on their drawing; the other three follow from it) and went back to **2450 rpm** ([[Auto Shooting]]).

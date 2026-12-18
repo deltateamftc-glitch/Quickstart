@@ -1,6 +1,6 @@
 ---
 tags: [robot, hardware, servo, camera, untested]
-updated: 2026-12-11
+updated: 2026-12-16
 ---
 # Camera Servos s2L s2R
 
@@ -36,3 +36,6 @@ Like the [[Arm Servos sL sR]], the two servos hold the **same** camera mount and
 - The [[Ball Grab]] was tuned with the camera at its old fixed angle. If the grab misses balls with the camera DOWN, the angle may differ: check it.
 
 Related: [[Robot Configuration]], [[Webcam]], [[Robot Test Checklist]]
+
+## New mount (2026-12-16)
+**New camera mount since 2026-12-16** (looks lower, camera the other way up): `CAMERA_DOWN` 0.06 (first guess, was 0), `CAMERA_UP` 0.41 (set at the shooting spot 2026-12-16, about 58.5° up; was 0.27), `PICTURE_ROTATE_180` false (was true). Find the right UP angle with [[Camera Calibration]] (DPAD).

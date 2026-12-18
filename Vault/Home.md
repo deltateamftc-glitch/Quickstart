@@ -22,6 +22,7 @@ New here? Read [[Use This Vault]] first.
 - [[Test TeleOp]]: the test bench, new ideas go here first
 - [[Main Auto]]: **our autonomous** (30 s, untested), two versions: "Auto kamerával" (shoot, garden pollen, tip check at the near spot, shoot near or far) and "Auto kamera nélkül" (shoot, garden pollen, park)
 - [[Tip Check Test]]: "Billenés kamera teszt", calibrates the auto's camera tip check (what the camera sees, with / without the intake shaking)
+- [[Camera Calibration]]: "Kamera kalibráció", for the AprilTag odometry correction (2026-12-16)
 - [[Ball Track Test]]: "Labdakövetés teszt", the robot turns and the camera tilts to keep a held-up yellow ball in the middle (example)
 - [[Ball Detect TeleOp]] · [[Odometry Test]] · [[Pinpoint Calibration]] · [[Go Home Tuner]] · [[Small Test OpModes]]
 
@@ -41,6 +42,7 @@ New here? Read [[Use This Vault]] first.
 - [[Deploy to the Robot]]
 - [[Branches and GitHub]]
 - [[Robot Disconnects]] (troubleshooting)
+- [[Loop Map]] (what eats the loop speed)
 - [[Set Up a New Computer]] · [[Sync the Other Computer]]
 - [[Upgrade SDK and Pedro]]
 

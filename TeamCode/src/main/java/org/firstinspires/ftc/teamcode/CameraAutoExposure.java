@@ -65,7 +65,8 @@ public class CameraAutoExposure implements VisionProcessor {
     // FIRST to the VisionPortal (it is in Main and Main Auto).
     // true = turn every picture 180 deg (camera mounted upside down). If the picture is then right side up but
     // left / right are swapped (text reads backwards), set this false and PICTURE_MIRROR true.
-    public static final boolean PICTURE_ROTATE_180 = true;
+    // 2026-12-16: false (was true): on the new mount the camera sits the other way up. CHECK in the DS Camera Stream.
+    public static final boolean PICTURE_ROTATE_180 = false;
     public static final boolean PICTURE_MIRROR = false;     // only used if PICTURE_ROTATE_180 is false
     public static final double TARGET_BRIGHTNESS = 115;     // wanted median brightness, 0 (black) .. 255 (white)
     public static final double BRIGHTNESS_DEADBAND = 0.12;  // within 12 % of the target: leave it alone (no flicker)

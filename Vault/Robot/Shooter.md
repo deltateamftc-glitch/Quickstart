@@ -1,13 +1,13 @@
 ---
 tags: [robot, hardware, shooter, untested]
-updated: 2026-12-12
+updated: 2026-12-16
 ---
 # Shooter
 
 **One motor:** `m2` (REV UltraPlanetary with encoder, Control Hub port 2). One-shooter design since **2026-11-16** (there used to be two, `m2` and `m3`).
 
 ## What it does
-- From **START** to the end of the match it holds a constant **2550 rpm** (`SHOOTER_RPM`, found with the bumpers on 2026-12-07). The bumper adjustment (`RPM_ADJUST`, + / − 50 rpm) is **commented out**, not deleted: remove the `//` on the lines marked RPM_ADJUST to use it again. Nothing moves during INIT (FTC rule).
+- From **START** to the end of the match it holds a constant **2450 rpm** since 2026-12-16 (`SHOOTER_RPM`; new 75° shooter and new spot; 2550 before, found with the bumpers on 2026-12-07). The bumper adjustment (`RPM_ADJUST`, + / − 50 rpm) is **commented out**, not deleted: remove the `//` on the lines marked RPM_ADJUST to use it again. Nothing moves during INIT (FTC rule).
 - **Our own speed controller since 2026-12-07k** (before: the hub's PIDF, P 150 / I 5 / D 0). It spins the whole match at the same speed. **Soft start:** the target grows 0 → 2550 rpm in **1.75 s** (`SHOOTER_SPINUP_S`; 3.5 s until 2026-12-12, team: it waited too long at the start of the auto) with `SHOOTER_SOFT_KP` **0.0015** (was 0.0005, 3x so the wheel keeps up with the faster ramp) / `KI` 0.0005, no full-power jump. The autos take these from Main. Telemetry + robot log show "at speed after X s": still slow = raise `SOFT_KP` a little, big overshoot = lower it. **Then HOLD between shots** (since 2026-12-11): `SHOOTER_HOLD_KP` 0.0015 / `KI` 0.001, no full-power jumps, aim ±50 rpm around 2550 (the big P jerked the motor, knocking sound). **Aggressive ONLY while the balls are fed** (RT feeding, DPAD UP, the autos' shots; until 2026-12-11 the whole match): more than 100 rpm too slow (`SHOOTER_FULL_POWER_BELOW_RPM`) = full power, closer = `SHOOTER_HARD_KP` 0.003 + `KI` 0.002; feedforward `SHOOTER_KF` (1/6000 per rpm) × 12 V / battery voltage; I part limited to ±0.3; never brakes. **Not tuned yet.**
 - `F` (feedforward) is calculated from the motor's free speed (6000 rpm, 28 ticks/rev), so the controller only fixes the small difference.
 - Gear ratio 1:1 (`SHOOTER_GEAR_RATIO 1.0`). 2550 rpm = 1190 ticks/s.

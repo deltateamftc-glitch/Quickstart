@@ -17,14 +17,17 @@ public final class AutoPoseHandoff {
 
     private static boolean saved = false;
     private static double xCm, yCm, headingDeg;
+    private static double correctionXCm, correctionYCm;   // AprilTag correction included in xCm / yCm (2026-12-16)
     private static boolean isRed;
     private static long savedNanos;
 
     // The auto: once per loop, with a good odometry pose (field cm / deg).
-    public static void save(double xCmNow, double yCmNow, double headingDegNow, boolean red) {
-        xCm = xCmNow;
-        yCm = yCmNow;
-        headingDeg = headingDegNow;
+    public static void save(PedroOdometry odo, boolean red) {
+        xCm = odo.xCm;
+        yCm = odo.yCm;
+        headingDeg = odo.headingDeg;
+        correctionXCm = odo.correctionXCm;
+        correctionYCm = odo.correctionYCm;
         isRed = red;
         savedNanos = System.nanoTime();
         saved = true;
@@ -54,6 +57,14 @@ public final class AutoPoseHandoff {
 
     public static double headingDeg() {
         return headingDeg;
+    }
+
+    public static double correctionXCm() {
+        return correctionXCm;
+    }
+
+    public static double correctionYCm() {
+        return correctionYCm;
     }
 
     public static boolean isRed() {
