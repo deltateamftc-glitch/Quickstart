@@ -206,7 +206,10 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 
 ## 2026-12-18d: several balls at once, m1 pulses
 - [x] 12-18c: balls 2-3 s apart are counted right (team)
-- [ ] FIRST: single balls 3 s apart still count 1, 2, 3, 4 (if one ball counts as 2: raise `STILL_AMPS`)
+- [x] 12-18d: pulling in ball 1 and 2 separately: sometimes stops at 3 (team), replaced by 12-18h
+- [ ] 12-18h FIRST: single balls 3 s apart: ball 1 no pull, ball 2 one pull, ball 3 and 4 no pull, stop at 4
+- [ ] 12-18h: never stops at 3 (if it does: note what "balls" shows and pull the log)
+- [ ] 12-18h: 3 balls in, tap DPAD DOWN shortly (under 1 s): "balls" says 3, no pull, stops after one more. Held 1 s or more = 0
 - [ ] 2 at once, 3 at once, 4 at once: right count; at 4 `m0` stops after about 1 s. Then about 0.5 s and 1 s apart
 - [ ] Pull the robot log for Claude (baseline + amps of every ball)
 - [ ] `m1` doesn't turn any more when a ball pushes on it

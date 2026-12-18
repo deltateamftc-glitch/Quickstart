@@ -92,7 +92,7 @@ import java.util.Set;
 @Autonomous(name = "Auto kamerával", group = "Auto", preselectTeleOp = "Main TeleOp")
 public class MainAuto extends LinearOpMode {
 
-    static final String CODE_VERSION = "MAIN AUTO 2026-12-18g: m1 (3rd intake stage) holds its place with its encoder when not shooting (no more turning backwards)";
+    static final String CODE_VERSION = "MAIN AUTO 2026-12-18h: ball counter: m3 pulls once, when ball 2 is in";
 
     // true = "Auto kamerával" (tip check with the camera, second shot); MainAutoNoCamera returns false.
     protected boolean useCamera() {
@@ -140,7 +140,7 @@ public class MainAuto extends LinearOpMode {
     static final double INTAKE_POWER = 0.7;     // m0 while collecting
     // BALL COUNTER (teamcode/BallCounter, new method 2026-12-18, the same as Main's): the auto starts ASSUMING the 4
     // preloaded balls (they sit deep in the robot, the current can't see them, so no check), every shot = 0 balls.
-    // While m0 picks up after a shot it counts the balls from how much m0's current rises, m3 pulls in the first two; at 4
+    // While m0 picks up after a shot it counts the balls from how much m0's current rises, m3 pulls once when ball 2 is in; at 4
     // m0 stops (FULL), and the pickup steps that are left (Step.pickup) are skipped: on to the next part.
     static final boolean BALL_COUNT_ON = true;
     static final double INTAKE_CURRENT_READ_S = 0.1;   // same as Main: m0's current is read 10x a second

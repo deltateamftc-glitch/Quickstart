@@ -85,7 +85,7 @@ public class MainTeleOp extends LinearOpMode {
     // Shown at the top of the Driver Station telemetry, so you can see which version is really on the robot.
     // Change it whenever you change this file (date + a few words about what is new).
     // (The line itself is commented out in the telemetry for now, "TELEMETRY_OFF".)
-    static final String CODE_VERSION = "UPDATED VERSION 2026-12-18g: m1 (3rd intake stage) holds its place with its encoder when not shooting (no more turning backwards)";
+    static final String CODE_VERSION = "UPDATED VERSION 2026-12-18h: ball counter: m3 pulls once, when ball 2 is in; a short DPAD DOWN flush keeps the count";
 
     // ---------------------------------------------------------------- driving
     static final Rev9AxisImuOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =
@@ -194,10 +194,15 @@ public class MainTeleOp extends LinearOpMode {
     // BALL COUNTER (2026-12-15, new method 2026-12-18, teamcode/BallCounter.java): counts the balls one by one. It
     // measures m0's current as a baseline; if the current goes up and is STILL up 0.5 s later, a ball came in (a short
     // spike, e.g. hitting the wall, doesn't count). How much it went up = how many balls came in
-    // together. The 2nd stage (m3) pulls the first two in, 0.3 s each; still high after that = another ball is waiting. 4 balls = m0 stops (FULL). No 5-ball push-out for now. Shooting or a DPAD DOWN flush =
+    // together. Ball 1 stays where it is; when ball 2 is in, the 2nd stage (m3) pulls ONCE, 0.3 s; then two more may come
+    // (2026-12-18h). 4 balls = m0 stops (FULL). No 5-ball push-out for now. Shooting or a DPAD DOWN flush of 1 s or more =
     // 0 balls again. DPAD RIGHT = counter on / off during the match (off = m0 always picks up, like before).
     // Short buzz = full / counter on, long buzz = counter off.
     static final boolean BALL_COUNT_AT_START = true;
+    // A flush SHORTER than this only loosens the balls, the robot is not empty (2026-12-18h): the count stays, and no second
+    // pull. If it had stopped (FULL), it goes on from 3, so one more ball may come in. Before, it counted from 0 and
+    // pulled with 3 balls inside, into the shooter.
+    static final double FLUSH_EMPTIES_S = 1.0;
     // 2026-12-15g (team): at START there may already be balls in the robot (e.g. left from the auto) that the current
     // can't count right, so the counter only starts after the FIRST SHOT or DPAD DOWN flush (the robot is empty then).
     // Until then m0 just picks up, like with the counter off. DPAD RIGHT off + on = it counts from 0 at once (so only with an empty robot).
@@ -821,6 +826,8 @@ public class MainTeleOp extends LinearOpMode {
         BallCounter ballCounter = new BallCounter();   // ball count from m0's current (2026-12-15)
         boolean ballCountOn = BALL_COUNT_AT_START;     // DPAD RIGHT switches it
         boolean ballCountArmed = !BALL_COUNT_WAITS_FOR_FIRST_SHOT;   // false = waiting for the first shot / flush
+        double flushStartS = Double.NaN;               // DPAD DOWN held since then (NaN = not held)
+        int ballsBeforeFlush = 0;
 
         IntakeState intakeState = IntakeState.OFF;
 
@@ -1424,22 +1431,30 @@ public class MainTeleOp extends LinearOpMode {
                 freshIntakeAmps = true;
             }
             loopMap.mark("m0 current read");   // LOOP MAP
-            // BALL COUNTER (new method 2026-12-18): only while m0 is picking up (inward). After ball 1 and 2 m3 pulls the
-            // ball in for 0.3 s, at 4 balls m0 stops (FULL). Shooting / flush / off = 0 balls, counts again later.
+            // BALL COUNTER (new method 2026-12-18): only while m0 is picking up (inward). When ball 2 is in, m3
+            // pulls once for 0.3 s; at 4 balls m0 stops (FULL). Shooting / long flush / off = 0 balls, counts again later.
             // m1 (3rd stage) is never touched here.
             double nowS = getRuntime();
+            if (!flushHeld) {
+                flushStartS = Double.NaN;
+            } else if (Double.isNaN(flushStartS)) {
+                flushStartS = nowS;
+                ballsBeforeFlush = ballCounter.count();
+            }
             if (feeding || flushHeld) {
                 ballCountArmed = true;   // the robot is being emptied: from now on the count is right (2026-12-15g)
             }
             if (ballCountOn && ballCountArmed && !flushHeld && !feeding && m0Power > 0) {
                 ballCounter.update(nowS, freshIntakeAmps, intakeAmps);
                 m0Power = ballCounter.m0Power(m0Power);
-                m3Power = ballCounter.m3Power();   // 0, except the short pull after ball 1 and 2
+                m3Power = ballCounter.m3Power();   // 0, except the one short pull when ball 2 is in
             } else if (ballCountOn && ballCountArmed && shot == ShotState.LOCATING) {
                 // m0 only paused: keep the count (its start-up current afterwards is not counted).
                 if (ballCounter.state() != BallCounter.State.FULL) {
                     ballCounter.startCounting(nowS, ballCounter.count());
                 }
+            } else if (ballCountOn && flushHeld && !feeding && nowS - flushStartS < FLUSH_EMPTIES_S) {
+                ballCounter.startCounting(nowS, Math.min(ballsBeforeFlush, BallCounter.FULL_COUNT - 1));   // short flush
             } else {
                 ballCounter.reset(nowS);
             }

@@ -17,8 +17,9 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | `BALL_COUNT_WAITS_FOR_FIRST_SHOT` | true | Main: the counter starts only after the first shot / DPAD DOWN flush (balls left from before; 2026-12-15g) |
 | `BALL_COUNT_ON` (MainAuto) | true | the autos' ball counter (4 preloaded assumed, 0 after a shot, pickup ends at 4; 2026-12-15g) |
 | `BallCounter.BALL_RISE_AMPS` | 0.15, 0.45, 0.70, 1.15 | (2026-12-18d) `m0`'s current this much above the baseline = 1, 2, 3, 4 balls came in together. Halfway between the 2026-12-15 measurements. Misses balls → smaller, stops at 3 → bigger |
-| `BallCounter.STILL_AMPS` | 0.20 | (2026-12-18d) after a pull still this much above the baseline = another ball waits at `m0`. Single balls count double → bigger (9 = off) |
-| `BallCounter.PULLED_BALLS` / `PULL_S` / `PULL_M3_POWER` | 2 / 0.3 / 1.0 | (2026-12-18) `m3` pulls in the first 2 balls, this long, at this power |
+| `BallCounter.PULL_AT_COUNT` / `PULL_S` / `PULL_M3_POWER` | 2 / 0.3 / 1.0 | (2026-12-18h) when this many balls are in, `m3` pulls once, this long, at this power |
+| `BallCounter.AFTER_PULL_S` | 0.1 | (2026-12-18h) the balls need this long to lie still after the pull; a rise after that = a new ball. Stops at 3 → bigger |
+| `FLUSH_EMPTIES_S` | 1.0 | (2026-12-18h) a DPAD DOWN flush shorter than this keeps the ball count (3 at most), longer = 0 balls |
 | `BallCounter.OVERLOAD_S` | 1.0 | (2026-12-18d) the 4-ball current this long with 2+ balls counted = FULL, whatever else |
 | `FEED_PULSE_ON_S` / `FEED_PULSE_OFF_S` | 0.3 / 0.1 | (2026-12-18f) while shooting `m3` runs this long, then stops this long, and again; Main and both autos |
 | `WheelHold.KP` / `KI` / `KD` | 0.012 / 0.05 / 0.0005 | (2026-12-18g) how hard `m1` holds its place. Swings back and forth → all smaller; about the strongest that stayed calm in the simulation |

@@ -44,7 +44,7 @@ The same [[Intake]] ball counter as Main (`teamcode/BallCounter`, from `m0`'s cu
 - At START it **assumes the 4 preloaded balls**, no measuring (they sit deep in the robot, the current can't see them).
 - Every shot = **0 balls** (no measuring while feeding).
 - The pickup after a shot counts from 0 (0.6 s after `m0` starts). The tip check's `m0` pause = it counts again 0.6 s after `m0` restarts.
-- The first two balls: `m3` pulls them in (1.0, 0.3 s). Several balls at once are counted from how much the current rises (2026-12-18d). **4 balls** = `m0` stops (FULL), and the garden **pickup steps that are left are skipped** (line up, down to the wall, along the row, wait), on to "back out". `m0` stays stopped until the next shot.
+- When ball 2 is in, `m3` pulls once (1.0, 0.3 s), then two more (2026-12-18h). Several balls at once are counted from how much the current rises (2026-12-18d). **4 balls** = `m0` stops (FULL), and the garden **pickup steps that are left are skipped** (line up, down to the wall, along the row, wait), on to "back out". `m0` stays stopped until the next shot.
 - While shooting `m3` pulses (0.3 s on, 0.1 s stop) and `m1` runs steadily; else `m1` holds its place with its encoder, same as Main (2026-12-18g).
 - Switch: `BALL_COUNT_ON`. Telemetry "balls" (+ "FULL at .. s: skipped .. pickup steps"); robot log tag MainAuto.
 
