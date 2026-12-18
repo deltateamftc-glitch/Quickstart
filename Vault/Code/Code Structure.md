@@ -1,6 +1,6 @@
 ---
 tags: [code]
-updated: 2026-12-15
+updated: 2026-12-18
 ---
 # Code Structure
 
@@ -22,7 +22,8 @@ teamcode/
 ├── pedro/                    ← Pedro Pathing (installed, not set up)
 ├── PIDController.java        ← shared helpers
 ├── GoToPose.java             ← drive-to-a-spot controller (Main go home + Go Home Tuner)
-├── BallCounter.java          ← counts the balls from m0's current (Main, 2026-12-15; autos later)
+├── BallCounter.java          ← counts the balls from m0's current (Main + autos)
+├── WheelHold.java            ← holds the 3rd intake stage (m1) in place with its encoder (Main + autos, 2026-12-18)
 ├── LoopProfiler.java         ← loop map: ms per part of Main's loop, robot log tag LoopMap (2026-12-15)
 ├── WhiteBalanceProcessor.java
 └── ColorSampler.java

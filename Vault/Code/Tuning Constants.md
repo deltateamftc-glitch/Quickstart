@@ -21,7 +21,9 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | `BallCounter.PULLED_BALLS` / `PULL_S` / `PULL_M3_POWER` | 2 / 0.3 / 1.0 | (2026-12-18) `m3` pulls in the first 2 balls, this long, at this power |
 | `BallCounter.OVERLOAD_S` | 1.0 | (2026-12-18d) the 4-ball current this long with 2+ balls counted = FULL, whatever else |
 | `FEED_PULSE_ON_S` / `FEED_PULSE_OFF_S` | 0.3 / 0.1 | (2026-12-18f) while shooting `m3` runs this long, then stops this long, and again; Main and both autos |
-| `M1_IDLE_POWER` | -0.2 | (2026-12-18f) `m1` whenever it is not feeding the shooter: slowly backwards; Main and both autos |
+| `WheelHold.KP` / `KI` / `KD` | 0.012 / 0.05 / 0.0005 | (2026-12-18g) how hard `m1` holds its place. Swings back and forth → all smaller; about the strongest that stayed calm in the simulation |
+| `WheelHold.FULL_GAIN_LOOP_S` | 0.025 | (2026-12-18g) a loop slower than this makes the hold weaker (else it would swing) |
+| `WheelHold.LET_GO_DEG` | 360 | (2026-12-18g) turned further than this = stop pushing, only brake until the next shot |
 | `BallCounter.CHECK_S` | 0.5 | The current went up: look again this much later, ball or spike? (1.0 until 2026-12-18) |
 | `BallCounter.START_SETTLE_S` / `PULL_SETTLE_S` | 0.6 / 0.4 | Wait after `m0` starts / after `m3`'s pull, before measuring the baseline |
 | `BallCounter.BASELINE_READINGS` / `BASELINE_SPREAD_AMPS` / `BASELINE_MAX_S` | 3 / 0.10 / 1.0 | Baseline = median of 3 readings within 0.10 A; never calm = taken anyway after 1 s |

@@ -23,6 +23,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.Final.MainTeleOp;
 import org.firstinspires.ftc.teamcode.AutoPoseHandoff;
 import org.firstinspires.ftc.teamcode.BallCounter;
+import org.firstinspires.ftc.teamcode.WheelHold;
 import org.firstinspires.ftc.teamcode.CameraAutoExposure;
 import org.firstinspires.ftc.teamcode.GoToPose;
 import org.firstinspires.ftc.teamcode.PedroOdometry;
@@ -91,7 +92,7 @@ import java.util.Set;
 @Autonomous(name = "Auto kamerával", group = "Auto", preselectTeleOp = "Main TeleOp")
 public class MainAuto extends LinearOpMode {
 
-    static final String CODE_VERSION = "MAIN AUTO 2026-12-18f: shooting: only m3 pulses (0.3 s on, 0.1 s stop), m1 steady; m1 turns backwards at 0.2 when not shooting";
+    static final String CODE_VERSION = "MAIN AUTO 2026-12-18g: m1 (3rd intake stage) holds its place with its encoder when not shooting (no more turning backwards)";
 
     // true = "Auto kamerával" (tip check with the camera, second shot); MainAutoNoCamera returns false.
     protected boolean useCamera() {
@@ -144,7 +145,7 @@ public class MainAuto extends LinearOpMode {
     static final boolean BALL_COUNT_ON = true;
     static final double INTAKE_CURRENT_READ_S = 0.1;   // same as Main: m0's current is read 10x a second
     static final double M0_SHOOT_POWER = 0.7;   // feeding the shooter: all three stages
-    // m3 and m1: Main's m3FeedPower (pulses), M1_SHOOT_POWER while feeding, M1_IDLE_POWER (slowly backwards) else (2026-12-18f).
+    // m3: Main's m3FeedPower (pulses). m1: M1_SHOOT_POWER while feeding, else it holds its place (WheelHold, 2026-12-18g).
     static final DcMotorSimple.Direction M0_DIRECTION = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction M3_DIRECTION = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction M1_DIRECTION = DcMotorSimple.Direction.REVERSE;
@@ -679,6 +680,7 @@ public class MainAuto extends LinearOpMode {
         // Ball counter (2026-12-15g): starts ASSUMING the 4 preloaded balls.
         BallCounter ballCounter = new BallCounter();
         ballCounter.assume(4, getRuntime());
+        WheelHold m1Hold = new WheelHold();   // keeps the 3rd stage still when it isn't feeding (same as Main)
         ElapsedTime intakeCurrentTimer = new ElapsedTime();
         double intakeAmps = 0;
         String ballNote = "";
@@ -1085,7 +1087,15 @@ public class MainAuto extends LinearOpMode {
             }
             intake.setPower(m0Power);
             intake2.setPower(m3Power);
-            intake3.setPower(feeding ? MainTeleOp.M1_SHOOT_POWER : MainTeleOp.M1_IDLE_POWER);
+            int m1Position = intake3.getCurrentPosition();
+            if (feeding) {
+                if (m1Hold.holding()) {
+                    RobotLog.ii("MainAuto", "m1 hold: %s", m1Hold.statusText());
+                }
+                intake3.setPower(m1Hold.drive(MainTeleOp.M1_SHOOT_POWER, m1Position, getRuntime()));
+            } else {
+                intake3.setPower(m1Hold.hold(m1Position, getRuntime()));
+            }
 
             // ------------------------------------------------ mecanum drive (robot frame, same mix as Main)
             drive(frontLeft, frontRight, rearLeft, rearRight, forward, right, clockwise);
@@ -1132,6 +1142,7 @@ public class MainAuto extends LinearOpMode {
                 telemetry.addData("balls", ballCounter.statusText(nowS) + String.format("  [m0 %.2f A]", intakeAmps)
                         + (ballNote.isEmpty() ? "" : "  " + ballNote));
             }
+            telemetry.addData("3rd intake (m1)", m1Hold.statusText());
 
             telemetry.addData("field pos (Pedro)", String.format("X %.1f cm  Y %.1f cm  heading %.1f deg  [%s]",
                     odo.xCm, odo.yCm, odo.headingDeg, odo.status));

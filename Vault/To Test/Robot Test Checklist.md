@@ -211,7 +211,10 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] Pull the robot log for Claude (baseline + amps of every ball)
 - [ ] `m1` doesn't turn any more when a ball pushes on it
 - [ ] 12-18f shooting: `m3` (2nd) pulses 0.3 s on / 0.1 s stop, `m1` (3rd) runs steadily toward the shooter; stuck balls come loose
-- [ ] 12-18f: from START `m1` turns slowly BACKWARDS (away from the shooter), only not while shooting; no ball gets into the shooter
-- [ ] 12-18f: the ball counter still counts right with `m1` turning backwards (it may push the balls back toward `m0`)
-- [ ] 12-18f: the AprilTag correction still sees the tags (does `m1` shake the camera like `m0` did?)
+- [x] 12-18f: `m1` turning slowly backwards: the ball rolls out (team), replaced by 12-18g
+- [ ] 12-18g FIRST: telemetry "3rd intake (m1)": turn the wheel by hand after START: the degrees change and it pushes back (degrees don't change = encoder cable / port; "LET GO" = wrong direction)
+- [ ] 12-18g: one full wheel turn by hand in INIT of a test OpMode = about 146 steps? (checks the 5:1 gearbox)
+- [ ] 12-18g: it doesn't swing back and forth / buzz, also right after a shot
+- [ ] 12-18g: balls coming in turn it less than 20 deg ("most" in the telemetry / log)
+- [ ] 12-18g: `m1` doesn't get hot with 4 balls pushing for a minute
 - [ ] RT with 4 balls: do all 4 leave in 2 s?

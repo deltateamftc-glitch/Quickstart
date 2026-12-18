@@ -27,6 +27,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.AutoPoseHandoff;
 import org.firstinspires.ftc.teamcode.BallCounter;
+import org.firstinspires.ftc.teamcode.WheelHold;
 import org.firstinspires.ftc.teamcode.CameraAutoExposure;
 import org.firstinspires.ftc.teamcode.GoToPose;
 import org.firstinspires.ftc.teamcode.LoopProfiler;
@@ -84,7 +85,7 @@ public class MainTeleOp extends LinearOpMode {
     // Shown at the top of the Driver Station telemetry, so you can see which version is really on the robot.
     // Change it whenever you change this file (date + a few words about what is new).
     // (The line itself is commented out in the telemetry for now, "TELEMETRY_OFF".)
-    static final String CODE_VERSION = "UPDATED VERSION 2026-12-18f: shooting: only m3 pulses (0.3 s on, 0.1 s stop), m1 steady; m1 turns backwards at 0.2 when not shooting";
+    static final String CODE_VERSION = "UPDATED VERSION 2026-12-18g: m1 (3rd intake stage) holds its place with its encoder when not shooting (no more turning backwards)";
 
     // ---------------------------------------------------------------- driving
     static final Rev9AxisImuOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =
@@ -185,7 +186,7 @@ public class MainTeleOp extends LinearOpMode {
     // FLUSH (2026-12-11): while DPAD DOWN is HELD, all three stages spin BACKWARDS at FLUSH_POWER (pushes a jam back
     //             out of the front); the shooter is not touched. Let go = everything as before (a DPAD UP feeding
     //             that was on goes on). Flush wins over everything else while held.
-    // m3 and m1 run on plain power (no encoder). Their encoder ports were the odometry pods' until 2026-12-07.
+    // m3 runs on plain power (no encoder); m1 too while it feeds, else it holds its place with its encoder (2026-12-18g).
     static final double INTAKE_POWER = 0.7;              // m0 only during pickup, forward (+) = pulling balls in
     // m0 current readout (2026-12-15): telemetry "intake m0 current". Current is NOT in the bulk read (every read is
     // an extra trip to the Expansion Hub), so it is only read this often, to keep the loop fast (10x a second since 2026-12-18, was 5x: one read takes only 0.3 ms).
@@ -216,9 +217,9 @@ public class MainTeleOp extends LinearOpMode {
     // them through to the shooter.
     static final double M3_SHOOT_POWER = 1.0;            // m3 (2nd stage) during shooting (0.7 until 2026-12-11)
     public static final double M1_SHOOT_POWER = 1.0;     // m1 (3rd stage) during shooting, steady (0.5 until 12-10, 0.7 until 12-11)
-    // m1 whenever it is NOT feeding the shooter (from START; also while driving to the spot / spinning up): slowly BACKWARDS
-    // (- = away from the shooter), so no ball can slip into the shooter (2026-12-18f, team). Flush (DPAD DOWN) wins.
-    public static final double M1_IDLE_POWER = -0.2;
+    // m1 whenever it is NOT feeding the shooter (and no flush): HOLDS ITS PLACE with its own encoder (Control Hub encoder
+    // port 0), so a ball pushing on it can't turn it (2026-12-18g, team; teamcode/WheelHold.java has the settings).
+    // 12-18f turned it slowly backwards instead: the ball rolled out.
     // m3 (2nd stage) feeds in PULSES while shooting (RT, DPAD UP, both autos): on 0.3 s, stop 0.1 s, on... so that balls stuck
     // next to each other come loose. m0 and m1 run steadily. (Team, 2026-12-18f. Before: 12-18d only m1 pulsed, 12-18e
     // m1 and m3 in turns.)
@@ -797,6 +798,7 @@ public class MainTeleOp extends LinearOpMode {
         boolean locatedThisShot = false;       // the correction runs once per shot
         ElapsedTime stillTimer = new ElapsedTime();        // LOCATING: how long the robot has been standing still
         ElapsedTime feedPulseTimer = new ElapsedTime();      // since the feeding (re)started: m3's pulses (2026-12-18)
+        WheelHold m1Hold = new WheelHold();   // keeps the 3rd stage still when it isn't feeding (2026-12-18g)
         double feedSeconds = 0;                // feeding time done so far (pauses while pushed away don't count)
         double shotGoalX = Double.NaN, shotGoalY = Double.NaN;   // the point it drives toward now (HiveRoute)
         double shotClosestCm = Double.MAX_VALUE;   // RUNAWAY check: the closest the robot got to the spot in this drive
@@ -1394,7 +1396,7 @@ public class MainTeleOp extends LinearOpMode {
             }
             double m0Power = 0;   // 1st stage
             double m3Power = 0;   // 2nd stage
-            double m1Power = M1_IDLE_POWER;   // 3rd stage: slowly backwards unless it feeds the shooter
+            double m1Power = 0;   // 3rd stage: 0 = no job, it holds its place (m1Hold below)
             if (flushHeld) {
                 m0Power = FLUSH_POWER;   // FLUSH (DPAD DOWN held): all three backwards, wins over everything
                 m3Power = FLUSH_POWER;
@@ -1408,7 +1410,7 @@ public class MainTeleOp extends LinearOpMode {
             } else if (ARM_DOWN_RUNS_INTAKE && armDown) {
                 m0Power = ARM_DOWN_INTAKE_POWER;   // arm DOWN: the intake spins by itself
             } else if (intakeState == IntakeState.COLLECTING || shot != ShotState.IDLE) {
-                m0Power = INTAKE_POWER;     // pickup: the 1st stage (the 2nd stands still, the 3rd turns slowly backwards)
+                m0Power = INTAKE_POWER;     // pickup: the 1st stage (the 2nd stands still, the 3rd holds its place)
             }
             loopMap.mark("intake logic");   // LOOP MAP
             // m0's current, 10x a second (INTAKE_CURRENT_READ_S; not in the bulk read, each read is a hub trip).
@@ -1454,7 +1456,15 @@ public class MainTeleOp extends LinearOpMode {
             // Straight to the motors (the PowerRamp soft start was removed on 2026-12-08).
             intake.setPower(m0Power);
             intake2.setPower(m3Power);
-            intake3.setPower(m1Power);
+            int m1Position = intake3.getCurrentPosition();   // from the bulk read, costs nothing
+            if (feeding || flushHeld) {
+                if (m1Hold.holding()) {
+                    RobotLog.ii("MainTeleOp", "m1 hold: %s", m1Hold.statusText());
+                }
+                intake3.setPower(m1Hold.drive(m1Power, m1Position, getRuntime()));
+            } else {
+                intake3.setPower(m1Hold.hold(m1Position, getRuntime()));
+            }
 
             loopMap.mark("ball counter + intake motors");   // LOOP MAP
             // ------------------------------------------------ POINT turning (TRIANGLE switches it on / off)
@@ -1599,6 +1609,8 @@ public class MainTeleOp extends LinearOpMode {
                 telemetry.addData("balls", ballCountOn && !ballCountArmed ? "not counting until the first shot (balls from before)"
                         : ballCountOn ? ballCounter.statusText(getRuntime()) + "  (DPAD RIGHT = counter off)"
                         : "counter OFF, intake always picks up  (DPAD RIGHT = on)");
+
+                telemetry.addData("3rd intake (m1)", m1Hold.statusText());
 
                 // Automatic shooting + speed mode (2026-12-07j).
                 String shotText;

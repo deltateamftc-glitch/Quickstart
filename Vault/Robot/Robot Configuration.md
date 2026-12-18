@@ -1,6 +1,6 @@
 ---
 tags: [robot, hardware, config]
-updated: 2026-12-07
+updated: 2026-12-18
 ---
 # Robot Configuration
 
@@ -44,7 +44,7 @@ The **Driver Station (DS) config** connects a *name* (like `m0`) to a *hub port*
 - Expansion Hub, bus 1: `pinpoint`, type **"goBILDA® Pinpoint Odometry Computer"** (since 2026-12-07). Both [[Odometry Pods]] plug into it. If it is missing from the config, Main TeleOp still runs, but the telemetry says "odometry NOT FOUND".
 
 ## Important rules
-- Until 2026-12-07 `m1` and `m3` shared their encoder ports with the odometry pods. Since then the pods plug into the Pinpoint, so those encoder ports are free again (the code still runs `m1` / `m3` on plain power).
+- Until 2026-12-07 `m1` and `m3` shared their encoder ports with the odometry pods. Since then the pods plug into the Pinpoint, so those encoder ports are free again (`m3` runs on plain power; since 2026-12-18 `m1`'s own encoder is plugged in, Control Hub encoder port 0 assumed, and holds the wheel in place, see [[Intake]]).
 - Don't confuse `m0…m3` (mechanisms) with `mec0…mec3` (drive wheels).
 - If a name in the code is missing from the DS config, **INIT fails** with an error.
 - After any rewiring, run **Motor ID Test** (see [[Small Test OpModes]]) to check which wheel is which.
