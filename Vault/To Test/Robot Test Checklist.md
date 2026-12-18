@@ -210,5 +210,8 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] 2 at once, 3 at once, 4 at once: right count; at 4 `m0` stops after about 1 s. Then about 0.5 s and 1 s apart
 - [ ] Pull the robot log for Claude (baseline + amps of every ball)
 - [ ] `m1` doesn't turn any more when a ball pushes on it
-- [ ] 12-18e shooting: `m1` (3rd) and `m3` (2nd) push in turns, 0.3 s on / 0.1 s stop, `m1` first; stuck balls come loose
-- [ ] RT with 4 balls: do all 4 leave in 2 s? (`m1` now pushes only 0.9 s of it, `m3` 0.6 s)
+- [ ] 12-18f shooting: `m3` (2nd) pulses 0.3 s on / 0.1 s stop, `m1` (3rd) runs steadily toward the shooter; stuck balls come loose
+- [ ] 12-18f: from START `m1` turns slowly BACKWARDS (away from the shooter), only not while shooting; no ball gets into the shooter
+- [ ] 12-18f: the ball counter still counts right with `m1` turning backwards (it may push the balls back toward `m0`)
+- [ ] 12-18f: the AprilTag correction still sees the tags (does `m1` shake the camera like `m0` did?)
+- [ ] RT with 4 balls: do all 4 leave in 2 s?

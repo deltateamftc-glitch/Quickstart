@@ -91,7 +91,7 @@ import java.util.Set;
 @Autonomous(name = "Auto kamerával", group = "Auto", preselectTeleOp = "Main TeleOp")
 public class MainAuto extends LinearOpMode {
 
-    static final String CODE_VERSION = "MAIN AUTO 2026-12-18e: shooting: m1 and m3 push in turns (0.3 s on, 0.1 s stop); ball counter sees several balls at once, m1 brakes";
+    static final String CODE_VERSION = "MAIN AUTO 2026-12-18f: shooting: only m3 pulses (0.3 s on, 0.1 s stop), m1 steady; m1 turns backwards at 0.2 when not shooting";
 
     // true = "Auto kamerával" (tip check with the camera, second shot); MainAutoNoCamera returns false.
     protected boolean useCamera() {
@@ -144,7 +144,7 @@ public class MainAuto extends LinearOpMode {
     static final boolean BALL_COUNT_ON = true;
     static final double INTAKE_CURRENT_READ_S = 0.1;   // same as Main: m0's current is read 10x a second
     static final double M0_SHOOT_POWER = 0.7;   // feeding the shooter: all three stages
-    // m3 and m1 while feeding: Main's m3FeedPower / m1FeedPower (in turns, 0.3 s on / 0.1 s stop, since 2026-12-18e).
+    // m3 and m1: Main's m3FeedPower (pulses), M1_SHOOT_POWER while feeding, M1_IDLE_POWER (slowly backwards) else (2026-12-18f).
     static final DcMotorSimple.Direction M0_DIRECTION = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction M3_DIRECTION = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction M1_DIRECTION = DcMotorSimple.Direction.REVERSE;
@@ -1085,7 +1085,7 @@ public class MainAuto extends LinearOpMode {
             }
             intake.setPower(m0Power);
             intake2.setPower(m3Power);
-            intake3.setPower(feeding ? MainTeleOp.m1FeedPower(shootFed) : 0);
+            intake3.setPower(feeding ? MainTeleOp.M1_SHOOT_POWER : MainTeleOp.M1_IDLE_POWER);
 
             // ------------------------------------------------ mecanum drive (robot frame, same mix as Main)
             drive(frontLeft, frontRight, rearLeft, rearRight, forward, right, clockwise);

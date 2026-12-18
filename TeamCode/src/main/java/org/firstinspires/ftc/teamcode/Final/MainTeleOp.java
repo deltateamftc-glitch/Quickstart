@@ -84,7 +84,7 @@ public class MainTeleOp extends LinearOpMode {
     // Shown at the top of the Driver Station telemetry, so you can see which version is really on the robot.
     // Change it whenever you change this file (date + a few words about what is new).
     // (The line itself is commented out in the telemetry for now, "TELEMETRY_OFF".)
-    static final String CODE_VERSION = "UPDATED VERSION 2026-12-18e: shooting: m1 and m3 push in turns (0.3 s on, 0.1 s stop); ball counter sees several balls at once, m1 brakes";
+    static final String CODE_VERSION = "UPDATED VERSION 2026-12-18f: shooting: only m3 pulses (0.3 s on, 0.1 s stop), m1 steady; m1 turns backwards at 0.2 when not shooting";
 
     // ---------------------------------------------------------------- driving
     static final Rev9AxisImuOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =
@@ -215,26 +215,19 @@ public class MainTeleOp extends LinearOpMode {
     // m3 / m1 at FULL power since 2026-12-11 (team): two balls side by side jammed the intake and 0.7 couldn't push
     // them through to the shooter.
     static final double M3_SHOOT_POWER = 1.0;            // m3 (2nd stage) during shooting (0.7 until 2026-12-11)
-    static final double M1_SHOOT_POWER = 1.0;            // m1 (3rd stage) during shooting (0.5 until 12-10, 0.7 until 12-11)
-    // m1 and m3 push IN TURNS while shooting (2026-12-18e, team: balls got stuck next to each other): m1 on 0.3 s, all
-    // stop 0.1 s, m3 on 0.3 s, all stop 0.1 s, m1 ... as long as the shooting runs (RT, DPAD UP, both autos). m1 (the 3rd
-    // stage) always starts. m0 keeps spinning. (12-18d: only m1 pulsed, 0.5 s on / 0.2 s off.)
+    public static final double M1_SHOOT_POWER = 1.0;     // m1 (3rd stage) during shooting, steady (0.5 until 12-10, 0.7 until 12-11)
+    // m1 whenever it is NOT feeding the shooter (from START; also while driving to the spot / spinning up): slowly BACKWARDS
+    // (- = away from the shooter), so no ball can slip into the shooter (2026-12-18f, team). Flush (DPAD DOWN) wins.
+    public static final double M1_IDLE_POWER = -0.2;
+    // m3 (2nd stage) feeds in PULSES while shooting (RT, DPAD UP, both autos): on 0.3 s, stop 0.1 s, on... so that balls stuck
+    // next to each other come loose. m0 and m1 run steadily. (Team, 2026-12-18f. Before: 12-18d only m1 pulsed, 12-18e
+    // m1 and m3 in turns.)
     static final double FEED_PULSE_ON_S = 0.3;
     static final double FEED_PULSE_OFF_S = 0.1;
 
-    // Is it this stage's turn when the feeding has been running for feedingS seconds? turn 0 = m1, 1 = m3.
-    private static boolean feedTurn(double feedingS, int turn) {
-        double step = FEED_PULSE_ON_S + FEED_PULSE_OFF_S;
-        return (int) (feedingS / step) % 2 == turn && feedingS % step < FEED_PULSE_ON_S;
-    }
-
-    // The power of m1 / m3 at that moment (the autos use these too).
-    public static double m1FeedPower(double feedingS) {
-        return feedTurn(feedingS, 0) ? M1_SHOOT_POWER : 0;
-    }
-
+    // m3's power when the feeding has been running for feedingS seconds (the autos use this too).
     public static double m3FeedPower(double feedingS) {
-        return feedTurn(feedingS, 1) ? M3_SHOOT_POWER : 0;
+        return feedingS % (FEED_PULSE_ON_S + FEED_PULSE_OFF_S) < FEED_PULSE_ON_S ? M3_SHOOT_POWER : 0;
     }
 
     static final boolean INTAKE_ON_AT_START = true;      // the pickup (m0) spins from START (2026-12-07j)
@@ -803,7 +796,7 @@ public class MainTeleOp extends LinearOpMode {
         TagPositionFix tagFix = new TagPositionFix();      // AprilTag odometry correction (2026-12-16)
         boolean locatedThisShot = false;       // the correction runs once per shot
         ElapsedTime stillTimer = new ElapsedTime();        // LOCATING: how long the robot has been standing still
-        ElapsedTime feedPulseTimer = new ElapsedTime();      // since the feeding (re)started: m1's and m3's turns (2026-12-18)
+        ElapsedTime feedPulseTimer = new ElapsedTime();      // since the feeding (re)started: m3's pulses (2026-12-18)
         double feedSeconds = 0;                // feeding time done so far (pauses while pushed away don't count)
         double shotGoalX = Double.NaN, shotGoalY = Double.NaN;   // the point it drives toward now (HiveRoute)
         double shotClosestCm = Double.MAX_VALUE;   // RUNAWAY check: the closest the robot got to the spot in this drive
@@ -1397,25 +1390,25 @@ public class MainTeleOp extends LinearOpMode {
             // ------------------------------------------------ intake motors (after the shooting decided what it needs)
             boolean feeding = intakeState == IntakeState.SHOOTING || shot == ShotState.FEEDING;
             if (!feeding || flushHeld) {
-                feedPulseTimer.reset();   // every feeding starts with a full push of m1
+                feedPulseTimer.reset();   // every feeding starts with a full push of m3
             }
             double m0Power = 0;   // 1st stage
             double m3Power = 0;   // 2nd stage
-            double m1Power = 0;   // 3rd stage
+            double m1Power = M1_IDLE_POWER;   // 3rd stage: slowly backwards unless it feeds the shooter
             if (flushHeld) {
                 m0Power = FLUSH_POWER;   // FLUSH (DPAD DOWN held): all three backwards, wins over everything
                 m3Power = FLUSH_POWER;
                 m1Power = FLUSH_POWER;
             } else if (feeding) {
                 m0Power = M0_SHOOT_POWER;   // shooting: all three stages (wins over everything else)
-                m3Power = m3FeedPower(feedPulseTimer.seconds());   // m1 and m3 push in turns, m1 first
-                m1Power = m1FeedPower(feedPulseTimer.seconds());
+                m3Power = m3FeedPower(feedPulseTimer.seconds());   // pulses: 0.3 s on, 0.1 s stop
+                m1Power = M1_SHOOT_POWER;
             } else if (shot == ShotState.LOCATING) {
                 m0Power = 0;   // m0 shakes the camera: paused while the AprilTags are read
             } else if (ARM_DOWN_RUNS_INTAKE && armDown) {
                 m0Power = ARM_DOWN_INTAKE_POWER;   // arm DOWN: the intake spins by itself
             } else if (intakeState == IntakeState.COLLECTING || shot != ShotState.IDLE) {
-                m0Power = INTAKE_POWER;     // pickup: only the 1st stage, the 2nd and 3rd stay still
+                m0Power = INTAKE_POWER;     // pickup: the 1st stage (the 2nd stands still, the 3rd turns slowly backwards)
             }
             loopMap.mark("intake logic");   // LOOP MAP
             // m0's current, 10x a second (INTAKE_CURRENT_READ_S; not in the bulk read, each read is a hub trip).
