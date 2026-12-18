@@ -165,10 +165,7 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [x] 4th ball: after about 1 s short buzz, "FULL", `m0` stops (works, but the outermost ball could roll out: m3 nudge added 15b)
 - [x] 15b: 4th ball: `m3` spins 0.2 s at 0.7: not enough (team)
 - [x] 15c: 4th ball: `m3` 0.7 s at 1.0: too much (team)
-- [ ] 15e: 4th ball: `m3` spins 0.3 s at 1.0, then `m0` stops, no ball rolls out, none reaches the shooter
 - [x] 3 in, then 2 at once: long buzz, one ball pushed out (works, 2026-12-15; 2 s was too long, `m0` did not restart)
-- [ ] 15b: 5 balls: `m0` backwards only 0.1 s, exactly one ball out, then `m0` picks up again, and at 4 the nudge + FULL
-- [ ] DPAD UP shooting, then let it pick up again: the count starts from what is left
 - [ ] Weak battery (~12 V): note the 4-ball amps, compare with a full battery
 - [ ] DPAD RIGHT: counter OFF (long buzz), `m0` picks up again; ON (short buzz)
 - [x] [[Loop Map]] (15d): measured 2026-12-15 (25.5 ms / loop, see the note)
@@ -197,3 +194,11 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] From the new spot (102, 74) to the red wall flower, and from the far spot (102, 291.8) to the rear wall flower: nothing touched on the way
 - [ ] Aim at the near spot (`SHOOT_AIM_TRIM_DEG` −3) and at the far spot (`SHOOT_AIM_TRIM_FAR_DEG` +1) with the 75° shooter
 - [ ] At the flower the [[Intake]] stops at 4 balls (ball counter), then it still backs out and parks
+
+## 2026-12-18b: new ball counter (robot standing still first, watch the "balls" line)
+- [ ] DPAD DOWN briefly with an empty robot: "0 (baseline ..)" after about 1.5 s. Write down the baseline
+- [ ] Ball 1: about 0.6 s later `m3` pulls it in, count 1. Ball 2: the same. Ball 1 must NOT reach the shooter after the two pulls (else shorten `PULL_S`)
+- [ ] Ball 3: count 3, no pull. Ball 4: short buzz, FULL, `m0` stops, and the outermost ball doesn't roll out
+- [ ] Write down the baseline and the amps at every ball (or pull the robot log for Claude): is 0.15 A (`RISE_AMPS`) right?
+- [ ] Hit the wall without a ball: still 0 ("spikes ignored"). Drive around fast: still 0
+- [ ] Balls quickly after each other: how close can they come before one is missed?

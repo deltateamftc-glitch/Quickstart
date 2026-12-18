@@ -83,3 +83,4 @@ What happened when, 2026–27 season. The full detail is in `FTC_HANDOFF.md`.
 - **12-16** (evening) [[Shooter]] 2450 → **2350 rpm** (`SHOOTER_RPM`, Main and both autos).
 - **12-16** (evening, later) The team moved the shooting spot to **(102, 74) / 58°** (light blue circle on their drawing; the other three follow from it) and went back to **2450 rpm** ([[Auto Shooting]]).
 - **12-18** Laptop (competition: flower + park, arm handoff, far-spot aim) and PC (75° shooter, AprilTag correction, ball counter) merged. Both computers now work on **`master`** ([[Branches and GitHub]]). The combination is untested.
+- **12-18** (later) **Ball counter, new method** ([[Intake]]): own baseline before every ball, a rise must last 0.5 s, `m3` pulls in ball 1 and 2, stop at 4; the 5-ball push-out is out for now. Simulated, not tried on the robot.

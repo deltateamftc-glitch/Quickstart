@@ -2,7 +2,7 @@
 tags: [opmode, experimental, autonomous, odometry, untested]
 file: TeamCode/src/main/java/org/firstinspires/ftc/teamcode/experimental/MainAuto.java
 ds-name: Auto kamerával / Auto kamera nélkül
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 # Main Auto
 
@@ -39,12 +39,13 @@ Two autonomous OpModes (30 s), group "Auto" (the Autonomous list), both untested
 ## Blue
 The field is **point-symmetric** (turned 180° around its middle; game manual Figure 10-2 and the Panels field view): the blue GARDEN is in the **F6** corner along the rear wall, the blue LOADING ZONE is on the blue wall near the audience (Y ~64-122), and the blue cell that starts UP is **D4** (far). So for a blue start the whole red path is **turned 180°** (X → 365.76 − X, Y → 365.76 − Y, heading + 180, `reflectForBlue`). Until 2026-12-10h it was only mirrored left ↔ right, which sent the blue robot to the F1 corner (no pollen there) and shot into D3 (down at the start). **Since 2026-12-12d KÉK 1 = PIROS 1 turned 180° (rear wall, E6, facing the audience)**; before it was the F1 corner at the audience wall, which is not PIROS 1's blue twin (a ~2.6 m first drive, the blue auto started wrong). KÉK n now always = PIROS n turned, so from the blue drivers' wall everything looks exactly like red from the red wall.
 
-## Ball counter (2026-12-15g, untested)
-The same [[Intake]] ball counter as Main (`teamcode/BallCounter`, from `m0`'s current), in **auto mode** (`new BallCounter(false)`):
+## Ball counter (2026-12-15g, new method 2026-12-18, untested)
+The same [[Intake]] ball counter as Main (`teamcode/BallCounter`, from `m0`'s current):
 - At START it **assumes the 4 preloaded balls**, no measuring (they sit deep in the robot, the current can't see them).
 - Every shot = **0 balls** (no measuring while feeding).
 - The pickup after a shot counts from 0 (0.6 s after `m0` starts). The tip check's `m0` pause = it counts again 0.6 s after `m0` restarts.
-- **4 balls (or more)** = `m3` nudges them up (1.0, 0.3 s), `m0` stops (FULL), and the garden **pickup steps that are left are skipped** (line up, down to the wall, along the row, wait), on to "back out". **No push-out** in the auto: 5 is never let in (a ball rolling into the corner made it 5 before). `m0` stays stopped until the next shot.
+- Ball 1 and 2: `m3` pulls them in (1.0, 0.3 s). **4 balls** = `m0` stops (FULL), and the garden **pickup steps that are left are skipped** (line up, down to the wall, along the row, wait), on to "back out". `m0` stays stopped until the next shot.
+- Balls less than ~2 s apart are missed (likely in the garden row): then it doesn't reach 4 and just finishes the pickup steps.
 - Switch: `BALL_COUNT_ON`. Telemetry "balls" (+ "FULL at .. s: skipped .. pickup steps"); robot log tag MainAuto.
 
 ## How it works

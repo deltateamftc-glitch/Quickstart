@@ -1,6 +1,6 @@
 ---
 tags: [controls, main]
-updated: 2026-12-15
+updated: 2026-12-18
 ---
 # Gamepad - Main TeleOp
 
@@ -38,7 +38,7 @@ With `PC_GAMEPAD` = true (in `Final/MainTeleOp.java`), a gamepad plugged into th
 | **HOME (PS)**, camera UP | [[AprilTag Aim]] on / off: turns to face the tags, never drives to them | Left stick still drives; right stick or CIRCLE stops it. Ignored during auto shooting |
 | **DPAD DOWN** (hold) | **FLUSH**: all 3 [[Intake]] stages spin **backwards at full power** (unjam). Let go = back to normal | Since 2026-12-11. The [[Shooter]] is not touched. Wins over shooting while held. (The pickup can no longer be switched off: stage 1 `m0` spins from START all match) |
 | **DPAD UP** | Shoot right here: all 3 intake stages feed the [[Shooter]], **ON until DPAD UP is pressed again** (or LT), then back to pickup | Since 2026-12-11 (was: stopped by itself after 5 s). No driving (backup if the odometry is broken) |
-| **DPAD RIGHT** | **Ball counter** on / off (see [[Intake]]). Off = `m0` always picks up, like before | Since 2026-12-15. Short buzz = on, long = off. Use it if the count is wrong in a match. The counter itself buzzes: short = 4 balls, intake stopped; long = 5 balls, pushing one out |
+| **DPAD RIGHT** | **Ball counter** on / off (see [[Intake]]). Off = `m0` always picks up, like before | Since 2026-12-15. Short buzz = on, long = off. Use it if the count is wrong in a match. On = it counts from 0, so only with an empty robot. The counter itself buzzes short at 4 balls (intake stopped) |
 | *(nothing)* | [[Shooter]] spins at 2450 rpm (`SHOOTER_RPM`) from START | Automatic |
 | **SQUARE** | **Temporary:** drive back to the start position by [[Odometry Pods\|odometry]] | SQUARE again or a stick stops it. Buzz: long = odometry not ready, short = arrived. Tune it with [[Go Home Tuner]]. Ignored during auto shooting |
 

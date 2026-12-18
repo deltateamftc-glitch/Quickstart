@@ -91,7 +91,7 @@ import java.util.Set;
 @Autonomous(name = "Auto kamerával", group = "Auto", preselectTeleOp = "Main TeleOp")
 public class MainAuto extends LinearOpMode {
 
-    static final String CODE_VERSION = "MAIN AUTO 2026-12-18: laptop + PC merged: AprilTag position correction, ball counter, spot (102, 74) aim 58, 2450 rpm, way around the HIVE + flower (presses 10 cm in), back out, PARK; far spot own aim trim";
+    static final String CODE_VERSION = "MAIN AUTO 2026-12-18b: new ball counter (baseline + rise, m3 pulls in ball 1 and 2, stop at 4); laptop + PC merged";
 
     // true = "Auto kamerával" (tip check with the camera, second shot); MainAutoNoCamera returns false.
     protected boolean useCamera() {
@@ -137,10 +137,11 @@ public class MainAuto extends LinearOpMode {
     static final double CAMERA_UP = MainTeleOp.CAMERA_UP;   // Main's (new camera mount 2026-12-16)
 
     static final double INTAKE_POWER = 0.7;     // m0 while collecting
-    // BALL COUNTER (2026-12-15g, teamcode/BallCounter, auto mode = no push-out): the auto starts ASSUMING the 4 preloaded
-    // balls (they sit deep in the robot, the current can't see them, so no check), every shot = 0 balls. While m0 picks
-    // up after a shot it counts from m0's current; at 4 (or more: 5 is never let in here) m3 pushes them up
-    // (NUDGE), m0 stops (FULL), and the pickup steps that are left (Step.pickup) are skipped: on to the next part.
+    // BALL COUNTER (teamcode/BallCounter, new method 2026-12-18, the same as Main's): the auto starts ASSUMING the 4
+    // preloaded balls (they sit deep in the robot, the current can't see them, so no check), every shot = 0 balls.
+    // While m0 picks up after a shot it counts each lasting rise of m0's current as a ball, m3 pulls in ball 1 and 2; at 4
+    // m0 stops (FULL), and the pickup steps that are left (Step.pickup) are skipped: on to the next part.
+    // Balls that come in faster than about one per 2 s can be missed (likely in the garden row); then it just finishes the pickup steps.
     static final boolean BALL_COUNT_ON = true;
     static final double INTAKE_CURRENT_READ_S = 0.2;   // same as Main: m0's current is read 5x a second
     static final double M0_SHOOT_POWER = 0.7;   // feeding the shooter: all three stages
@@ -675,8 +676,8 @@ public class MainAuto extends LinearOpMode {
         final boolean fixWanted = camera && TagPositionFix.isCalibrated();
         String status = "running";
         boolean finished = false;
-        // Ball counter (2026-12-15g): auto mode (no push-out), starts ASSUMING the 4 preloaded balls.
-        BallCounter ballCounter = new BallCounter(false);
+        // Ball counter (2026-12-15g): starts ASSUMING the 4 preloaded balls.
+        BallCounter ballCounter = new BallCounter();
         ballCounter.assume(4, getRuntime());
         ElapsedTime intakeCurrentTimer = new ElapsedTime();
         double intakeAmps = 0;
@@ -1061,8 +1062,8 @@ public class MainAuto extends LinearOpMode {
                 }
                 boolean ballChanged = ballCounter.state() != ballStateBefore || ballCounter.count() != ballCountBefore;
                 if (ballChanged && ballCounter.state() != BallCounter.State.SETTLING) {
-                    RobotLog.ii("MainAuto", "ball counter: %s, count %d, decided on %.2f A, now %.2f A, t=%.1f s",
-                            ballCounter.state(), ballCounter.count(), ballCounter.decidedAmps(), intakeAmps,
+                    RobotLog.ii("MainAuto", "ball counter: %s, count %d, baseline %.2f A, decided on %.2f A, now %.2f A, t=%.1f s",
+                            ballCounter.state(), ballCounter.count(), ballCounter.baselineAmps(), ballCounter.decidedAmps(), intakeAmps,
                             autoTimer.seconds());
                 }
                 // FULL: skip the pickup steps that are left, on to the next part ("back out"). Checked every loop, so a

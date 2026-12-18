@@ -2,7 +2,7 @@
 tags: [opmode, main, competition]
 file: TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Final/MainTeleOp.java
 ds-name: Main TeleOp
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 # Main TeleOp
 
@@ -16,7 +16,7 @@ updated: 2026-12-16
 
 ## What's in it
 1. **Driving:** [[Field-Centric Drive]] (always on) + [[Heading Hold]] (always on) + [[Point Turning]] (TRIANGLE). The heading comes from the **Pinpoint's gyro** since 2026-12-07 (`HEADING_FROM_PINPOINT`; the REV [[IMU]] only if the Pinpoint is missing). Since 2026-12-07j: "away from the driver" from the chosen start position's alliance, and **speed modes** (RB = SPEED 2 full power, LB = precise, half).
-2. **[[Intake]]:** stage 1 (`m0`) spins all the time from START. **Ball counter** (2026-12-15): 4 balls = `m3` nudges them up (1.0, 0.3 s), then `m0` stops; 5 = pushes one out (0.1 s) and picks up again (DPAD RIGHT = counter on / off). Since 2026-12-15g it starts counting only after the first shot or DPAD DOWN flush (balls left from before can't be counted right). DPAD UP = shoot right here (all 3 stages) until DPAD UP again (since 2026-12-11; was 5 s). **DPAD DOWN held = flush** (all 3 stages backwards, since 2026-12-11). ([[Position Hold]] was tried on 2026-12-11 and removed.)
+2. **[[Intake]]:** stage 1 (`m0`) spins all the time from START. **Ball counter** (new method 2026-12-18): after ball 1 and 2 `m3` pulls the ball in (1.0, 0.3 s), at 4 balls `m0` stops (DPAD RIGHT = counter on / off). Since 2026-12-15g it starts counting only after the first shot or DPAD DOWN flush (balls left from before can't be counted right). DPAD UP = shoot right here (all 3 stages) until DPAD UP again (since 2026-12-11; was 5 s). **DPAD DOWN held = flush** (all 3 stages backwards, since 2026-12-11). ([[Position Hold]] was tried on 2026-12-11 and removed.)
 3. **[[Auto Shooting]] (2026-12-07j):** RIGHT TRIGGER = drive to the nearest shooting spot, turn, feed 5 s, back to pickup; pushed away = pause, drive back, finish; LEFT TRIGGER = cancel. Since 2026-12-08 it stops by itself ("RUNAWAY STOP") if it drives AWAY from the spot, and no camera fix changes the position.
 4. **[[Shooter]]:** holds 2450 rpm the whole match from START (the bumper adjustment is commented out). Since 2026-12-07k with Main's own controller: soft start 3.5 s, then calm HOLD between shots and aggressive only while feeding (2026-12-11). (The +0.1-per-loop power ramp for the other motors was removed on 2026-12-08: driving felt laggy.)
 5. **Ball arm ([[Arm Servos sL sR]]):** CROSS switches the arm UP ↔ DOWN, both servos together. (Arm DOWN no longer starts the intake since 2026-12-07j, it spins anyway.)
@@ -32,7 +32,7 @@ Since 2026-12-15f it is built and sent only **10x a second** (`TELEMETRY_PERIOD_
 - **loop map** (2026-12-15d): the 4 biggest parts of the loop in ms (full list every 2 s in the robot log, tag `LoopMap`, see [[Loop Map]])
 - **shooter**: real rpm, target, AT SPEED
 - **intake m0 current** (2026-12-15): the 1st intake wheel's current in amps, the peak since START, the battery volts and how long the read took (read 5x a second, `INTAKE_CURRENT_READ_S` 0.2)
-- **balls** (2026-12-15): the ball counter (see [[Intake]]): count, "4 or 5? checking", "PUSHING ONE OUT", "FULL, intake stopped", or "counter OFF", or "not counting until the first shot"
+- **balls** (2026-12-15): the ball counter (see [[Intake]]): count + baseline + amps of the next ball, "ball or spike?", "m3 pulls it in", "FULL, intake stopped", or "counter OFF", or "not counting until the first shot"
 - **AprilTag aim** + one line per tag group in view (camera UP): distance / bearing / tag yaw
 - **start**: the chosen start position
 - **stick forward** (2026-12-12): which way the left stick drives: away from the RED / BLUE wall (from the alliance), or "set by OPTIONS"
@@ -54,7 +54,7 @@ Everything else (version line, intake, heading, turning mode, ball arm, camera, 
 ## Version line
 `CODE_VERSION` in the code: **change it whenever you change the file** (date + a few words). It is not shown on the DS right now (`TELEMETRY_OFF`); remove the `//` in front of `telemetry.addLine(CODE_VERSION)` to see it again.
 
-Current: `UPDATED VERSION 2026-12-15g: ball counter waits for the first shot, faster loop (power send step, telemetry 10x/s), loop map, ball counter (4 = m3 nudge 0.3 s at 1.0 + stop)`
+Current: `UPDATED VERSION 2026-12-18b: new ball counter (baseline + rise, m3 pulls in ball 1 and 2, stop at 4, no 5-ball push-out)`
 
 ## DS config needs
 `mec0-3`, `m0`, `m1`, `m2`, `m3`, `sL`, `sR`, `s2L`, `s2R`, `imu`, `Webcam 1`. Missing any → INIT fails. `pinpoint` (goBILDA Pinpoint) is optional: without it the telemetry says "odometry NOT FOUND". See [[Robot Configuration]].

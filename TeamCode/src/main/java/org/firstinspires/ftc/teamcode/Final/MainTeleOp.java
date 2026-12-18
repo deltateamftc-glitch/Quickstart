@@ -84,7 +84,7 @@ public class MainTeleOp extends LinearOpMode {
     // Shown at the top of the Driver Station telemetry, so you can see which version is really on the robot.
     // Change it whenever you change this file (date + a few words about what is new).
     // (The line itself is commented out in the telemetry for now, "TELEMETRY_OFF".)
-    static final String CODE_VERSION = "UPDATED VERSION 2026-12-18: laptop + PC merged: AprilTag position correction, spot (102, 74) aim 58, 2450 rpm, POZ 1 / POZ 2, way around the HIVE + arm stays DOWN after the auto, arm DOWN 0.13, far spot own aim trim";
+    static final String CODE_VERSION = "UPDATED VERSION 2026-12-18b: new ball counter (baseline + rise, m3 pulls in ball 1 and 2, stop at 4, no 5-ball push-out)";
 
     // ---------------------------------------------------------------- driving
     static final Rev9AxisImuOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =
@@ -190,15 +190,16 @@ public class MainTeleOp extends LinearOpMode {
     // m0 current readout (2026-12-15): telemetry "intake m0 current". Current is NOT in the bulk read (every read is
     // an extra trip to the Expansion Hub), so it is only read this often, to keep the loop fast (5x a second, team).
     static final double INTAKE_CURRENT_READ_S = 0.2;
-    // BALL COUNTER (2026-12-15, teamcode/BallCounter.java, limits measured at INTAKE_POWER 0.7): counts the balls from
-    // m0's current. 4 balls = the 2nd stage (m3) pushes them up (power 1.0) for 0.3 s while m0 still spins (0.7), then m0 stops (FULL);
-    // 5 = m0 backwards 0.1 s to push one out, then it picks up and counts again. Shooting or a DPAD
-    // DOWN flush starts the counting over. DPAD RIGHT = counter on / off during the match (off = m0 always picks up,
-    // like before). Short buzz = full / counter on, long buzz = pushing one out / counter off.
+    // BALL COUNTER (2026-12-15, new method 2026-12-18, teamcode/BallCounter.java): counts the balls one by one. It
+    // measures m0's current as a baseline; if the current goes up and is STILL up 0.5 s later, a ball came in (a short
+    // spike, e.g. hitting the wall, doesn't count). After ball 1 and 2 the 2nd stage (m3) pulls it in for 0.3 s, then it
+    // measures a new baseline. 4 balls = m0 stops (FULL). No 5-ball push-out for now. Shooting or a DPAD DOWN flush =
+    // 0 balls again. DPAD RIGHT = counter on / off during the match (off = m0 always picks up, like before).
+    // Short buzz = full / counter on, long buzz = counter off.
     static final boolean BALL_COUNT_AT_START = true;
     // 2026-12-15g (team): at START there may already be balls in the robot (e.g. left from the auto) that the current
     // can't count right, so the counter only starts after the FIRST SHOT or DPAD DOWN flush (the robot is empty then).
-    // Until then m0 just picks up, like with the counter off. DPAD RIGHT off + on = it counts from then on at once.
+    // Until then m0 just picks up, like with the counter off. DPAD RIGHT off + on = it counts from 0 at once (so only with an empty robot).
     static final boolean BALL_COUNT_WAITS_FOR_FIRST_SHOT = true;
 
     // FASTER LOOP (2026-12-15f, from the loop map: 25.5 ms per loop, 83 % of it talking to the hubs / Pinpoint).
@@ -1024,7 +1025,7 @@ public class MainTeleOp extends LinearOpMode {
                 gamepad1.rumble(300);
             }
             // DPAD RIGHT = ball counter on / off (2026-12-15). Off = m0 always picks up, like before (if the count is
-            // wrong in a match). On again = it counts from the start.
+            // wrong in a match). On again = it counts from 0 (the robot should be empty then).
             if (rightTapped) {
                 ballCountOn = !ballCountOn;
                 ballCountArmed = true;   // switched on by hand = count from now
@@ -1401,9 +1402,9 @@ public class MainTeleOp extends LinearOpMode {
                 freshIntakeAmps = true;
             }
             loopMap.mark("m0 current read");   // LOOP MAP
-            // BALL COUNTER (2026-12-15): only while m0 is picking up (inward, the other stages still). 4 balls = m3 pushes
-            // them up for 0.3 s, then m0 stops (FULL); 5 balls = m0 backwards 0.1 s (one out), then picks up again.
-            // Shooting / flush / off = count again later. m1 (3rd stage) is never touched here.
+            // BALL COUNTER (new method 2026-12-18): only while m0 is picking up (inward). After ball 1 and 2 m3 pulls the
+            // ball in for 0.3 s, at 4 balls m0 stops (FULL). Shooting / flush / off = 0 balls, counts again later.
+            // m1 (3rd stage) is never touched here.
             double nowS = getRuntime();
             if (feeding || flushHeld) {
                 ballCountArmed = true;   // the robot is being emptied: from now on the count is right (2026-12-15g)
@@ -1411,7 +1412,7 @@ public class MainTeleOp extends LinearOpMode {
             if (ballCountOn && ballCountArmed && !flushHeld && !feeding && m0Power > 0) {
                 ballCounter.update(nowS, freshIntakeAmps, intakeAmps);
                 m0Power = ballCounter.m0Power(m0Power);
-                m3Power = ballCounter.m3Power();   // 0, except the short push at 4 balls
+                m3Power = ballCounter.m3Power();   // 0, except the short pull after ball 1 and 2
             } else if (ballCountOn && ballCountArmed && shot == ShotState.LOCATING) {
                 // m0 only paused: keep the count (its start-up current afterwards is not counted).
                 if (ballCounter.state() != BallCounter.State.FULL) {
@@ -1424,12 +1425,10 @@ public class MainTeleOp extends LinearOpMode {
                 BallCounter.State bs = ballCounter.state();
                 if (bs == BallCounter.State.FULL) {
                     gamepad1.rumble(300);    // short buzz = full, intake stopped
-                } else if (bs == BallCounter.State.FLUSHING_ONE) {
-                    gamepad1.rumble(1000);   // long buzz = 5 balls, pushing one out
                 }
                 if (bs != BallCounter.State.SETTLING) {
-                    RobotLog.ii("MainTeleOp", "ball counter: %s, count %d, decided on %.2f A, now %.2f A, battery %.2f V",
-                            bs, ballCounter.count(), ballCounter.decidedAmps(), intakeAmps, batteryVolts);
+                    RobotLog.ii("MainTeleOp", "ball counter: %s, count %d, baseline %.2f A, decided on %.2f A, now %.2f A, battery %.2f V",
+                            bs, ballCounter.count(), ballCounter.baselineAmps(), ballCounter.decidedAmps(), intakeAmps, batteryVolts);
                 }
             }
             // Straight to the motors (the PowerRamp soft start was removed on 2026-12-08).
