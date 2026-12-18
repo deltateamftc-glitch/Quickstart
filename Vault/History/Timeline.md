@@ -1,6 +1,6 @@
 ---
 tags: [history]
-updated: 2026-12-12
+updated: 2026-12-15
 ---
 # Timeline
 
@@ -63,3 +63,7 @@ What happened when, 2026–27 season. The full detail is in `FTC_HANDOFF.md`.
 - **12-12** (later) Aim trim back to **3°** (5° was too much). [[Main Auto]] "Auto kamerával": after the second shot, to our **nearest flower**, facing it, 30 cm gap (`FLOWER_GAP_CM`), arm DOWN + intake. Untested.
 - **12-12** (later) [[Shooter]] spin-up about twice as fast: ramp 1.75 s (was 3.5), soft P 0.0015 (was 0.0005), in [[Main TeleOp]] and both autos; telemetry "at speed after X s". Untested.
 - **12-12** (later) [[Main Auto]]: the old shooter encoder check (one low reading = plain power for the rest of the auto) replaced with Main's fixed one. Untested.
+- **12-12** (later) [[Main Auto]] flower: arm DOWN first, line up in front, then slowly in; `ARM_REACH_CM` 20 → 10 (stopped ~10 cm too far with the team's 5 cm gap). Untested.
+- **12-12** (evening) [[Main Auto]]: flower 10 cm deeper (presses), then backs out, arm UP and PARKs in the loading zone; arm DOWN 0.13; [[Main TeleOp]] keeps the arm DOWN if the auto left it DOWN; far spot aimed 4° more left (the aim trim was not mirrored for the far spot); KÉK 1 = PIROS 1 turned 180° (was the F1 corner). Untested.
+- **12-15** (laptop) Robot Wi-Fi: leaving it with Android Studio connected left adb "offline" until a robot power cycle. New `disconnect_robot.cmd` (run before switching Wi-Fi) fixed it in the first test; `robot_diag.cmd` for when it happens again ([[Deploy to the Robot]]). The laptop's auto-connect task is switched off.
+- **12-15** (laptop, later) Joining the robot Wi-Fi now connects adb by itself (scheduled task → `robot_autoconnect.cmd`); leaving: desktop shortcut "Robot Wi-Fi elhagyasa" (adb disconnect + Wi-Fi list). Untested.

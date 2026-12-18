@@ -79,7 +79,7 @@ public class MainTeleOp extends LinearOpMode {
     // Shown at the top of the Driver Station telemetry, so you can see which version is really on the robot.
     // Change it whenever you change this file (date + a few words about what is new).
     // (The line itself is commented out in the telemetry for now, "TELEMETRY_OFF".)
-    static final String CODE_VERSION = "UPDATED VERSION 2026-12-12: continue from the auto's position, shooting aim 3 deg right, shooter spin-up 1.75 s";
+    static final String CODE_VERSION = "UPDATED VERSION 2026-12-12d: arm DOWN after the auto stays DOWN, far spot aimed 4 deg left, KÉK 1 = PIROS 1 turned 180, arm DOWN 0.13";
 
     // ---------------------------------------------------------------- driving
     static final Rev9AxisImuOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =
@@ -136,7 +136,8 @@ public class MainTeleOp extends LinearOpMode {
     static final boolean ARM_SR_REVERSED = false;
     static final double ARM_SL_OFFSET = 0.14;   // sL position = sR position + this (sR 0.07 + 0.03 = sL 0.10)
     static final double ARM_UP = 0.59;          // rest position (sR's number; sL gets + ARM_SL_OFFSET)
-    static final double ARM_DOWN = 0.14;     // leaned down (sR's number; sL gets + ARM_SL_OFFSET)
+    static final double ARM_DOWN = 0.13;     // leaned down (sR's number; sL gets + ARM_SL_OFFSET). 0.14 until 2026-12-12d
+                                             // (team: 1-2 deg lower for the flower; 0.01 = one ServoTest step)
     // true = while the arm is DOWN, the intake (m0, 1st stage) spins by itself at this power, even if DPAD DOWN
     // switched it off. Since 2026-12-07j false: the intake spins all the time from START anyway (the team's wish),
     // so the arm doesn't need to start it. Shooting always wins.
@@ -210,7 +211,7 @@ public class MainTeleOp extends LinearOpMode {
     // true = the shooter wheels just run at full power (1.0) from START (still with the soft start), no speed control.
     // false = they hold SHOOTER_RPM as above.
     static final boolean SHOOTER_FULL_POWER = false;
-    static final double SHOOTER_RPM = 2550;         // wheel speed, constantly from START (found with the bumpers, 2026-12-07)
+    static final double SHOOTER_RPM = 2450;         // wheel speed, constantly from START (found with the bumpers, 2026-12-07)
     // RPM_ADJUST: COMMENTED OUT (2026-12-07), the right speed (2550) was found. To use it again, remove the "//" in
     // front of every line marked "RPM_ADJUST" (Ctrl+Shift+F "RPM_ADJUST"): RIGHT BUMPER = rpm + 50, LEFT BUMPER = rpm - 50.
     // static final boolean RPM_ADJUST_ENABLED = true;   // RPM_ADJUST
@@ -359,15 +360,19 @@ public class MainTeleOp extends LinearOpMode {
     // 18 in (45.7 cm) robot pushed against the wall (center 22.9 cm from the wall). MEASURE ours and correct them.
     // heading = which way the robot's FRONT (the intake side) points.
     // Order = the order the bumpers go through: KÉK 1, KÉK 2, PIROS 1, PIROS 2.
+    // BLUE = RED TURNED 180 DEG around the field's middle (game manual figure 9-2: the field is point-symmetric), so
+    // KÉK n is exactly PIROS n's point image: X -> FIELD - X, Y -> FIELD - Y, heading + 180. Seen from the blue drivers'
+    // wall, KÉK n looks exactly like PIROS n from the red wall, and the same path works. (Until 2026-12-12d KÉK 1 was the
+    // F1 corner at the AUDIENCE wall, which is NOT PIROS 1's blue twin: the blue auto started from the wrong place.)
     static final String[] START_NAMES = {
-            "KÉK 1: közönség felőli fal, F1 sarok (eleje a pálya felé)",
-            "KÉK 2: kék oldalfal, F3 (a töltőzóna és a virág között, eleje a pálya közepe felé)",
+            "KÉK 1: hátsó fal, E6 (a kék kert mellett, eleje a közönség felé) = PIROS 1 kékben",
+            "KÉK 2: kék oldalfal, F3 (a virág és a töltőzóna között, eleje a pálya közepe felé) = PIROS 2 kékben",
             "PIROS 1: közönség felőli fal, B1 (a kert mellett, eleje a pálya felé)",
             "PIROS 2: piros oldalfal, A4 (a virág és a töltőzóna között, eleje a pálya közepe felé)"};
     static final boolean[] START_IS_RED = {false, false, true, true};
-    static final double[] START_X_CM = {335.3, 342.9, 91.4, 22.9};
-    static final double[] START_Y_CM = {22.9, 152.4, 22.9, 213.4};
-    static final double[] START_HEADING_DEG = {90, 180, 90, 0};
+    static final double[] START_X_CM = {274.4, 342.9, 91.4, 22.9};
+    static final double[] START_Y_CM = {342.9, 152.4, 22.9, 213.4};
+    static final double[] START_HEADING_DEG = {-90, 180, 90, 0};
     static final int START_DEFAULT_INDEX = 2;   // PIROS 1 is shown first at INIT (when no auto ran just before)
     // CONTINUE FROM THE AUTO (2026-12-12): the autos save their field position every loop (teamcode/AutoPoseHandoff).
     // If an auto ended at most this many seconds before Main's INIT, an extra start choice "FOLYTATÁS AZ AUTÓ UTÁN" is
@@ -416,9 +421,19 @@ public class MainTeleOp extends LinearOpMode {
     // (2026-12-08: the CAD odometry top view v10 says "HÁTUL (shooter)" = the shooter is at the BACK. If the balls
     //  really leave over the back, this must be 180, or the robot faces the wrong way at the spot.)
     static final double SHOOTER_DIRECTION_DEG = 0;
-    // AIM TRIM (2026-12-12, team: "face a bit more right", 3 deg, 5 deg was too much: back to 3): added to every spot's heading.
-    // Minus = clockwise = the robot faces more to the RIGHT. Same number in experimental/MainAuto.
+    // AIM TRIM (2026-12-12, team: "face a bit more right", 3 deg, 5 deg was too much: back to 3): added to the heading of
+    // the AUDIENCE-cell spot (red C3) and its point image (blue D4). Minus = clockwise = the robot faces more to the RIGHT.
     public static final double SHOOT_AIM_TRIM_DEG = -3;
+    // FAR-cell spot (red C4) and its point image (blue D3), since 2026-12-12d. The far spot is the MIRROR IMAGE of the
+    // audience spot (across the HIVE's middle line), but the trim above was not mirrored: there it turned the robot 3 deg
+    // the wrong way (team: after the tip almost nothing went in, it should face 3-5 deg more LEFT). A full mirror would be
+    // +3 (6 deg left of before); +1 = 4 deg left of before, the middle of the team's guess. Plus = more LEFT.
+    public static final double SHOOT_AIM_TRIM_FAR_DEG = +1;
+
+    // The aim trim of a SPOT_* index (Main and experimental/MainAuto both use this).
+    public static double aimTrimDeg(int spot) {
+        return (spot == 1 || spot == 2) ? SHOOT_AIM_TRIM_FAR_DEG : SHOOT_AIM_TRIM_DEG;
+    }
     static final double SHOOT_ARRIVE_CM = 2.0;        // at the spot = closer than this...
     static final double SHOOT_ARRIVE_DEG = 1.5;       // ...within this angle, and standing still
     static final double PUSHED_CM = 5.0;              // during feeding: pushed farther than this = pause and drive back
@@ -777,7 +792,10 @@ public class MainTeleOp extends LinearOpMode {
         if (battery != null) {
             batteryVolts = battery.getVoltage();
         }
-        setArm(armL, armR, false);           // ball arm UP
+        // Ball arm UP. Right after an auto that left it DOWN (in the flower, 2026-12-12d) it stays DOWN: going UP there
+        // caught the flower's top. CROSS raises it as usual once the robot has backed away.
+        armDown = startIndex == START_NAMES.length && AutoPoseHandoff.armDown();
+        setArm(armL, armR, armDown);
         cameraUp = CAMERA_UP_AT_START;       // camera UP (AprilTags) since 2026-12-07j
         setCamera(cameraL, cameraR, cameraUp);
         visionPortal.setProcessorEnabled(tagFinder, cameraUp);
@@ -1131,7 +1149,7 @@ public class MainTeleOp extends LinearOpMode {
                         }
                     }
                     shotTargetHeading = AngleUnit.normalizeDegrees(
-                            SPOT_AIM_DEG[shotSpot] - SHOOTER_DIRECTION_DEG + SHOOT_AIM_TRIM_DEG);
+                            SPOT_AIM_DEG[shotSpot] - SHOOTER_DIRECTION_DEG + aimTrimDeg(shotSpot));
                     shot = ShotState.DRIVING;
                     shotController.reset();
                     shotStepTimer.reset();

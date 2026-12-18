@@ -39,7 +39,7 @@ Seen from the audience, like the tile letters in the game manual: (0, 0) = corne
 
 | Name on the DS | Tile | X, Y (cm) | Facing |
 |---|---|---|---|
-| KÉK 1: közönség felőli fal, F1 sarok | F1 | 335.3, 22.9 | 90° (away from the audience) |
+| KÉK 1: hátsó fal, E6 (= PIROS 1 turned 180°, since 2026-12-12d; was the F1 corner) | E6 | 274.4, 342.9 | −90° (toward the audience) |
 | KÉK 2: kék oldalfal, F3 | F3 | 342.9, 152.4 | 180° (toward the field center) |
 | PIROS 1: közönség felőli fal, B1 | B1 | 91.4, 22.9 | 90° |
 | PIROS 2: piros oldalfal, A4 | A4 | 22.9, 213.4 | 0° |

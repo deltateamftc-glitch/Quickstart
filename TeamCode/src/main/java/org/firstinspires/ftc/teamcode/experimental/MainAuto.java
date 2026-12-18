@@ -87,7 +87,7 @@ import java.util.Set;
 @Autonomous(name = "Auto kamerával", group = "Auto", preselectTeleOp = "Main TeleOp")
 public class MainAuto extends LinearOpMode {
 
-    static final String CODE_VERSION = "MAIN AUTO 2026-12-12b: after the 2nd shot to the nearest flower (gap 30 cm), aim 3 deg right, hands its position to Main, shooter spin-up 1.75 s";
+    static final String CODE_VERSION = "MAIN AUTO 2026-12-12d: flower 10 cm deeper, then PARK; far spot aimed 4 deg left; KÉK 1 = PIROS 1 turned 180";
 
     // true = "Auto kamerával" (tip check with the camera, second shot); MainAutoNoCamera returns false.
     protected boolean useCamera() {
@@ -128,7 +128,7 @@ public class MainAuto extends LinearOpMode {
     // (Main's constants are not public, so they are copied here. If you change one in Main, change it here too.)
     static final double ARM_SL_OFFSET = 0.14;
     static final double ARM_UP = 0.59;
-    static final double ARM_DOWN = 0.14;
+    static final double ARM_DOWN = 0.13;   // Main: 0.14 until 2026-12-12d (1-2 deg lower for the flower)
     static final double CAMERA_S2L_OFFSET = 0.03;
     static final double CAMERA_UP = 0.27;   // same as Main (0.30 until 2026-12-11: looked too far up)
 
@@ -170,14 +170,14 @@ public class MainAuto extends LinearOpMode {
 
     // Start positions: the SAME list as Main (KÉK 1, KÉK 2, PIROS 1, PIROS 2). Keep them equal to Main's START_*.
     static final String[] START_NAMES = {
-            "KÉK 1: közönség felőli fal, F1 sarok (eleje a pálya felé)",
-            "KÉK 2: kék oldalfal, F3 (a töltőzóna és a virág között, eleje a pálya közepe felé)",
+            "KÉK 1: hátsó fal, E6 (a kék kert mellett, eleje a közönség felé) = PIROS 1 kékben",
+            "KÉK 2: kék oldalfal, F3 (a virág és a töltőzóna között, eleje a pálya közepe felé) = PIROS 2 kékben",
             "PIROS 1: közönség felőli fal, B1 (a kert mellett, eleje a pálya felé)",
             "PIROS 2: piros oldalfal, A4 (a virág és a töltőzóna között, eleje a pálya közepe felé)"};
     static final boolean[] START_IS_RED = {false, false, true, true};
-    static final double[] START_X_CM = {335.3, 342.9, 91.4, 22.9};
-    static final double[] START_Y_CM = {22.9, 152.4, 22.9, 213.4};
-    static final double[] START_HEADING_DEG = {90, 180, 90, 0};
+    static final double[] START_X_CM = {274.4, 342.9, 91.4, 22.9};   // KÉK n = PIROS n turned 180 deg (2026-12-12d)
+    static final double[] START_Y_CM = {342.9, 152.4, 22.9, 213.4};
+    static final double[] START_HEADING_DEG = {-90, 180, 90, 0};
     static final int START_DEFAULT_INDEX = 2;   // PIROS 1 (the drawing's start)
 
     // Shooting spots: the SAME as Main's SPOT_* (index = alliance * 2 + cell: 0 red audience, 1 red far, 2 blue
@@ -194,8 +194,7 @@ public class MainAuto extends LinearOpMode {
     // Which way the balls leave the robot, from its FRONT (0 = over the front, 180 = over the back).
     // Same as Main's SHOOTER_DIRECTION_DEG (still unchecked there).
     static final double SHOOTER_DIRECTION_DEG = 0;
-    // AIM TRIM (2026-12-12): the same as Main's SHOOT_AIM_TRIM_DEG (minus = clockwise = the robot faces more RIGHT).
-    static final double SHOOT_AIM_TRIM_DEG = MainTeleOp.SHOOT_AIM_TRIM_DEG;
+    // AIM TRIM: Main's aimTrimDeg(spot) since 2026-12-12d (the far spot has its own, mirrored-side trim; see Main).
 
     // ---------------------------------------------------------------- tip check (camera version, 2026-12-11b)
     // UNCALIBRATED first guesses: measure them with "Billenés kamera teszt" (experimental/TipCheckTest).
@@ -203,7 +202,7 @@ public class MainAuto extends LinearOpMode {
     // shooting direction. If the camera can't see the C3 tags from there, change these (e.g. the heading).
     static final double TIP_CHECK_X = SPOT_X_CM[0];
     static final double TIP_CHECK_Y = SPOT_Y_CM[0];
-    static final double TIP_CHECK_HEADING = SPOT_AIM_DEG[0] - SHOOTER_DIRECTION_DEG + SHOOT_AIM_TRIM_DEG;
+    static final double TIP_CHECK_HEADING = SPOT_AIM_DEG[0] - SHOOTER_DIRECTION_DEG + MainTeleOp.aimTrimDeg(0);
     static final double TIP_SETTLE_S = 0.3;      // intake stopped + standing: wait this long for the shaking to stop
     static final double TIP_LOOK_S = 1.0;        // then look this long (it stops early as soon as the tags are seen)
     static final int TIP_SEEN_FRAMES = 2;        // "seen" = the tags were found in at least this many pictures
@@ -235,11 +234,14 @@ public class MainAuto extends LinearOpMode {
     static final double RUNAWAY_CM = 30;              // see Main's RUNAWAY_CM
 
     // ---------------------------------------------------------------- FLOWER (camera version, 2026-12-12)
-    // After the SECOND shot the robot drives to the FLOWER nearest to it (only our alliance's two), FACING it straight
-    // (front = intake + arm toward the flower's wall), stops FLOWER_GAP_CM short, puts the arm DOWN and runs the intake.
+    // After the SECOND shot (order since 2026-12-12c, team): (1) the arm goes DOWN at once and the intake runs,
+    // (2) the robot drives to the LINE-UP point straight in front of the FLOWER nearest to it (only our alliance's two),
+    // FLOWER_LINEUP_EXTRA_CM farther out than the final point, FACING it (front = intake + arm toward the flower's wall),
+    // (3) then it moves in SLOWLY (FLOWER_APPROACH_POWER), straight toward the flower, and stops FLOWER_GAP_CM short.
+    // (Before 12-12c it drove straight to the final point and only then lowered the arm.)
     // The arm sticks out ARM_REACH_CM ahead of the robot and pushes into the flower's bottom opening, so the pollen rolls
-    // into the robot. TOO HARD A PUSH CAN BREAK IT: FLOWER_GAP_CM starts at 30 cm (nothing touches), and the team
-    // lowers it step by step on the field until the arm just reaches the opening.
+    // into the robot. TOO HARD A PUSH CAN BREAK IT: FLOWER_GAP_CM started at 30 cm, the team lowers it step by step
+    // (5 cm on 2026-12-12, still too far: ARM_REACH_CM was 20, the team thinks it is ~10 cm, so 10 since 12-12c).
     // The 4 flowers are fixed to the field wall at tile seams (game manual 9.7, the team's field picture): red wall A2/A3,
     // rear wall B6/C6 (red side), audience wall D1/E1 and blue wall F4/F5 (blue side) = point-symmetric.
     static final String[] FLOWER_NAMES = {"red wall A2/A3", "rear wall B6/C6", "audience wall D1/E1", "blue wall F4/F5"};
@@ -249,9 +251,20 @@ public class MainAuto extends LinearOpMode {
     static final double[] FLOWER_FACE_DEG = {180, 90, -90, 0};          // robot heading that faces that wall / flower
     static final double FLOWER_FRONT_FROM_WALL_CM = 15;  // GUESS: how far the flower's front sticks out from the wall. MEASURE
     static final double ROBOT_FRONT_CM = 22.9;           // robot turning center -> its front edge (18 in robot). MEASURE
-    static final double ARM_REACH_CM = 20;               // the arm reaches this far ahead of the robot's front (team)
-    static final double FLOWER_GAP_CM = 30;              // gap between the arm's tip and the flower: START SAFE, lower it later
-    static final double FLOWER_TIMEOUT_S = 5.0;          // drive to the flower: give up after this long
+    static final double ARM_REACH_CM = 10;               // the arm reaches this far ahead of the robot's front (team: ~10; was 20)
+    // Gap between the arm's tip and the flower. MINUS = the target is INSIDE the flower: the robot can't get there, it
+    // presses against the flower at FLOWER_APPROACH_POWER (the wheels may slip a little, the team's wish) until
+    // FLOWER_APPROACH_TIMEOUT_S, then goes on. Team: 30 -> 5 -> 0 cm, 2026-12-12d: 10 cm more = -10.
+    static final double FLOWER_GAP_CM = -10;
+    static final double FLOWER_TIMEOUT_S = 5.0;          // drive to the line-up point: give up after this long
+    static final double FLOWER_LINEUP_EXTRA_CM = 25;     // line-up point: this much farther out than the final point
+    static final double FLOWER_APPROACH_POWER = 0.25;    // the last bit toward the flower: slow (drive power, max 1)
+    static final double FLOWER_APPROACH_TIMEOUT_S = 3.0; // the slow approach + pressing (pollen rolls in): this long
+    // PARK after the flower (2026-12-12d, team): back straight out to the line-up point (arm still DOWN, slowly, so it
+    // doesn't pull the flower), arm UP, then into our LOADING ZONE like the no-camera auto (PARK_*). If the auto time
+    // passes PARK_LATEST_START_CAMERA_S first, it skips what is left (also the flower) and goes to park.
+    static final double FLOWER_BACK_OUT_POWER = 0.4;
+    static final double PARK_LATEST_START_CAMERA_S = 25.0;
 
     // ---------------------------------------------------------------- the steps of the path
     // LOOK = the baseline look at the first shot; TIP_CHECK = the real decision after the pickup.
@@ -266,6 +279,8 @@ public class MainAuto extends LinearOpMode {
         double maxPower;        // DRIVE: top drive power (0 = Main's HOME_DRIVE_MAX)
         double seconds;         // DRIVE: time limit; SHOOT: feeding time; WAIT: time
         boolean on;             // ARM: true = DOWN; INTAKE: true = on; DRIVE_TO_SHOT: true = the NEXT shot (after the tip check)
+        boolean backOut;        // DRIVE_TO_FLOWER: back out to the line-up point (skipped if no flower was picked)
+        boolean onlyFromBelow;  // DRIVE: skipped if the robot is already past it (red-view Y >= the step's red-view Y)
     }
 
     private final List<Step> path = new ArrayList<>();
@@ -298,9 +313,35 @@ public class MainAuto extends LinearOpMode {
         add(Kind.SHOOT, "shoot").seconds = seconds;
     }
 
-    // To the flower of our alliance nearest to where the robot is when this step starts (see FLOWER_*).
-    void driveToFlower(double timeoutS) {
-        add(Kind.DRIVE_TO_FLOWER, "to the nearest flower").seconds = timeoutS;
+    // The flower of our alliance nearest to the robot (see FLOWER_*).
+    // approach false = LINE-UP: picks the flower, drives to FLOWER_LINEUP_EXTRA_CM in front of the final point, facing it.
+    // approach true  = the slow last bit (FLOWER_APPROACH_POWER) straight in to the final point, same flower.
+    void driveToFlower(boolean approach, double timeoutS) {
+        Step s = add(Kind.DRIVE_TO_FLOWER, approach ? "flower: slowly in" : "flower: line up in front of it");
+        s.on = approach;
+        s.seconds = timeoutS;
+        if (approach) {
+            s.maxPower = FLOWER_APPROACH_POWER;
+            s.push = true;   // time up (e.g. the arm already touches): just stop there, never keep pushing (no error)
+        }
+    }
+
+    // Back straight out from the flower to its line-up point (same flower, still facing it), slowly. Does nothing if
+    // the robot never picked a flower (the park time guard jumped here before the flower).
+    void backOutOfFlower(double timeoutS) {
+        Step s = add(Kind.DRIVE_TO_FLOWER, "flower: back out");
+        s.backOut = true;
+        s.seconds = timeoutS;
+        s.maxPower = FLOWER_BACK_OUT_POWER;
+        s.push = true;       // time up: go on anyway (it is only a few cm), no error
+    }
+
+    // The PARK steps (both autos): via the red wall only when coming from below it, then into the loading zone.
+    void park() {
+        Step via = driveTo("park: along the red wall", WALL_VIA_X, WALL_VIA_Y, PARK_HEADING, 4.0);
+        via.pass = true;
+        via.onlyFromBelow = true;   // from the far flower (above it) it goes straight to the zone
+        driveTo("park: in the loading zone", PARK_X, PARK_Y, PARK_HEADING, 4.0);
     }
 
     // FLOWER_* index of our alliance's flower nearest to (x, y).
@@ -353,7 +394,7 @@ public class MainAuto extends LinearOpMode {
         parkStepIndex = -1;
         // 1) first shooting spot, (camera) look at the cell once (baseline), shoot into the cell that starts UP.
         //    No tip check here any more: the HIVE needs ~3 s to tip, we check after the pickup instead.
-        driveToShot(false, 7.0);   // 7 s: from a blue audience start it is ~2.6 m to the blue D4 spot
+        driveToShot(false, 7.0);   // 7 s: plenty (KÉK 1 = PIROS 1 turned, the same short way since 2026-12-12d)
         if (camera) {
             baselineLook();
         }
@@ -378,17 +419,23 @@ public class MainAuto extends LinearOpMode {
             //    there if TIP_CHECK_* = the near spot, so it shoots at once)
             driveToShot(true, 7.0);
             shoot(SHOOT_SECONDS);
-            // 5) (2026-12-12) to the nearest flower of ours, facing it, FLOWER_GAP_CM short; then arm DOWN + intake on,
-            //    and it holds there until the auto ends (the teleop continues from there).
-            driveToFlower(FLOWER_TIMEOUT_S);
+            // 5) (2026-12-12, order changed 12-12c) the flower: arm DOWN + intake on right after the shot, line up in
+            //    front of our nearest flower facing it, then slowly in and press (FLOWER_GAP_CM is minus) for
+            //    FLOWER_APPROACH_TIMEOUT_S while the pollen rolls in.
             arm(true);
             intake(true);
+            driveToFlower(false, FLOWER_TIMEOUT_S);
+            driveToFlower(true, FLOWER_APPROACH_TIMEOUT_S);
+            // 6) (2026-12-12d) PARK: back straight out (arm still DOWN), arm UP, into our loading zone. The time guard
+            //    (PARK_LATEST_START_CAMERA_S) jumps here, so the back-out comes first even then.
+            parkStepIndex = path.size();
+            backOutOfFlower(2.0);
+            arm(false);
+            park();
         } else {
             // 3) no camera = we can't know whether the HIVE tipped: PARK in our loading zone instead (5 points)
             parkStepIndex = path.size();
-            Step via = driveTo("park: along the red wall", WALL_VIA_X, WALL_VIA_Y, PARK_HEADING, 4.0);
-            via.pass = true;
-            driveTo("park: in the loading zone", PARK_X, PARK_Y, PARK_HEADING, 4.0);
+            park();
         }
     }
 
@@ -579,6 +626,7 @@ public class MainAuto extends LinearOpMode {
         int shooterEncoderSwitches = 0;   // how often it switched to plain power and back (telemetry)
 
         setServoPair(armL, armR, ARM_UP, ARM_SL_OFFSET);
+        AutoPoseHandoff.saveArm(false);
         if (camera) {
             setServoPair(cameraL, cameraR, CAMERA_UP, CAMERA_S2L_OFFSET);   // camera UP: the tip check needs the tags
             visionPortal.setProcessorEnabled(tagFinder, true);
@@ -692,9 +740,10 @@ public class MainAuto extends LinearOpMode {
             boolean feeding = false;
             boolean drivingNow = false;
             boolean pauseIntake = false;   // LOOK / TIP_CHECK: m0 stopped, its shaking blurs the camera
-            // Running out of time (no-camera version): skip what is left and go park, so the 5 points are not lost.
+            // Running out of time: skip what is left and go park, so the 5 points are not lost.
             if (!finished && parkStepIndex >= 0 && stepIndex < parkStepIndex
-                    && autoTimer.seconds() > PARK_LATEST_START_S) {
+                    && autoTimer.seconds() > (camera ? PARK_LATEST_START_CAMERA_S : PARK_LATEST_START_S)) {
+                RobotLog.ii("MainAuto", "time %.1f s: skipping to park (was at step %d)", autoTimer.seconds(), stepIndex + 1);
                 stepIndex = parkStepIndex;
                 stepStarted = false;
                 holdActive = false;
@@ -705,6 +754,7 @@ public class MainAuto extends LinearOpMode {
                 status = "DONE";
             }
             if (step != null) {
+                boolean skipStep = false;   // this step has nothing to do (see Step.backOut / onlyFromBelow)
                 if (!stepStarted) {
                     stepStarted = true;
                     stepTimer.reset();
@@ -718,6 +768,20 @@ public class MainAuto extends LinearOpMode {
                         targetX = step.x;
                         targetY = step.y;
                         targetHeading = step.heading;
+                        // Already past a "from below only" point (red-view Y; step.y is already turned for blue).
+                        double redViewYNow = isRed ? odo.yCm : FIELD_CM - odo.yCm;
+                        double redViewYStep = isRed ? step.y : FIELD_CM - step.y;
+                        skipStep = step.onlyFromBelow && redViewYNow >= redViewYStep;
+                    } else if (step.kind == Kind.DRIVE_TO_FLOWER && step.backOut) {
+                        // Back out to the line-up point of the flower it went to (none picked = nothing to do).
+                        skipStep = flowerIndex < 0;
+                        if (!skipStep) {
+                            double face = Math.toRadians(FLOWER_FACE_DEG[flowerIndex]);
+                            double standoff = flowerStandoffCm() + FLOWER_LINEUP_EXTRA_CM;
+                            targetX = FLOWER_X_CM[flowerIndex] - standoff * Math.cos(face);
+                            targetY = FLOWER_Y_CM[flowerIndex] - standoff * Math.sin(face);
+                            targetHeading = FLOWER_FACE_DEG[flowerIndex];
+                        }
                     } else if (step.kind == Kind.DRIVE_TO_SHOT) {
                         // Which cell: the first shot = FIRST_CELL; the next = the other one if the HIVE tipped.
                         if (step.on && tipped) {
@@ -728,26 +792,30 @@ public class MainAuto extends LinearOpMode {
                         targetX = SPOT_X_CM[spot];
                         targetY = SPOT_Y_CM[spot];
                         targetHeading = AngleUnit.normalizeDegrees(
-                                SPOT_AIM_DEG[spot] - SHOOTER_DIRECTION_DEG + SHOOT_AIM_TRIM_DEG);
+                                SPOT_AIM_DEG[spot] - SHOOTER_DIRECTION_DEG + MainTeleOp.aimTrimDeg(spot));
                         // Going to the far spot from below: along the red (blue) wall, through WALL_VIA (the drawing).
                         // (Y in the red view: blue is turned 180 deg, so its "below" is FIELD_CM - Y.)
                         viaPhase = shotCell == 1 && (isRed ? odo.yCm : FIELD_CM - odo.yCm) < WALL_VIA_Y;
                     } else if (step.kind == Kind.DRIVE_TO_FLOWER) {
-                        // Our flower nearest to the robot NOW (= the spot it just shot from). Stop point: in front of
-                        // it, straight out from its wall by flowerStandoffCm(), facing the wall.
-                        flowerIndex = nearestFlower(isRed, odo.xCm, odo.yCm);
+                        // LINE-UP (step.on false): our flower nearest to the robot NOW (= the spot it just shot from).
+                        // APPROACH (step.on true): the same flower. Stop point: straight out from the flower's wall by
+                        // flowerStandoffCm() (+ FLOWER_LINEUP_EXTRA_CM for the line-up), facing the wall.
+                        if (!step.on || flowerIndex < 0) {
+                            flowerIndex = nearestFlower(isRed, odo.xCm, odo.yCm);
+                        }
                         double face = Math.toRadians(FLOWER_FACE_DEG[flowerIndex]);
-                        double standoff = flowerStandoffCm();
+                        double standoff = flowerStandoffCm() + (step.on ? 0 : FLOWER_LINEUP_EXTRA_CM);
                         targetX = FLOWER_X_CM[flowerIndex] - standoff * Math.cos(face);
                         targetY = FLOWER_Y_CM[flowerIndex] - standoff * Math.sin(face);
                         targetHeading = FLOWER_FACE_DEG[flowerIndex];
-                        RobotLog.ii("MainAuto", "flower: %s, stop at (%.0f, %.0f) facing %.0f, gap %.0f cm",
-                                FLOWER_NAMES[flowerIndex], targetX, targetY, targetHeading, FLOWER_GAP_CM);
+                        RobotLog.ii("MainAuto", "flower %s: %s, to (%.0f, %.0f) facing %.0f, gap %.0f cm",
+                                step.on ? "approach" : "line-up", FLOWER_NAMES[flowerIndex], targetX, targetY,
+                                targetHeading, FLOWER_GAP_CM + (step.on ? 0 : FLOWER_LINEUP_EXTRA_CM));
                     }
                 }
-                boolean stepDone = false;
+                boolean stepDone = skipStep;
                 String fail = null;
-                switch (step.kind) {
+                if (!skipStep) switch (step.kind) {
                     case DRIVE:
                     case DRIVE_TO_SHOT:
                     case DRIVE_TO_FLOWER: {
@@ -886,6 +954,7 @@ public class MainAuto extends LinearOpMode {
                         break;
                     case ARM:
                         setServoPair(armL, armR, step.on ? ARM_DOWN : ARM_UP, ARM_SL_OFFSET);
+                        AutoPoseHandoff.saveArm(step.on);   // DOWN at the end = Main starts with it DOWN (2026-12-12d)
                         stepDone = true;
                         break;
                     case INTAKE:

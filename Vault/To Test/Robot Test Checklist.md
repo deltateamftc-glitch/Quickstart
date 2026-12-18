@@ -154,3 +154,9 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] Main TeleOp: the same line at the start of the teleop
 - [ ] No big overshoot / knocking right after the spin-up (if it overshoots, lower `SHOOTER_SOFT_KP`; if still slow, raise it a little)
 - [ ] Autos: whole auto without "NO SPEED READING"; if "[encoder dropped out / came back N x]" shows, pull the robot log (tag MainAuto)
+- [ ] (12-12c) Flower: the arm goes DOWN right after the 2nd shot, the robot lines up in front of the flower, then creeps in slowly; it now stops ~10 cm closer than before (arm reach 10 cm, gap 5 cm). If it still stops short / pushes too hard, tell Claude how many cm
+- [ ] (12-12d) Flower: presses ~10 cm deeper (wheels may slip a little), then backs out, arm UP, parks in the loading zone (at least partly inside, not touching the wall) before 30 s. If it is late, lower `PARK_LATEST_START_CAMERA_S` (25)
+- [ ] (12-12d) If the auto ends with the arm DOWN at the flower: Main TeleOp starts with the arm still DOWN (no jump into the flower top); CROSS raises it
+- [ ] (12-12d) Arm DOWN 0.13 (1-2° lower) reaches the flower opening
+- [ ] (12-12d) Far spot (after the tip): now 4° more left (`SHOOT_AIM_TRIM_FAR_DEG` +1). Still right of the cell → +2 / +3; too far left → 0
+- [ ] (12-12d) Blue: KÉK 1 = rear wall E6, front toward the audience (PIROS 1 turned 180°); the auto should look exactly like red, seen from the blue wall

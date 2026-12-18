@@ -34,7 +34,7 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 ## Ball arm ([[Arm Servos sL sR]])
 | Constant | Value | What it does |
 |---|---|---|
-| `ARM_UP` / `ARM_DOWN` | 0.59 / 0.14 | The two CROSS positions, in sR numbers (UP = at START). Team-set in Android Studio (found on disk 2026-12-11; were 0.4 / 0.08) |
+| `ARM_UP` / `ARM_DOWN` | 0.59 / 0.13 (DOWN 0.14 until 2026-12-12d: 1-2° lower for the flower) | The two CROSS positions, in sR numbers (UP = at START). Team-set in Android Studio (found on disk 2026-12-11; were 0.4 / 0.08) |
 | `ARM_DOWN_RUNS_INTAKE` / `ARM_DOWN_INTAKE_POWER` | true / 0.7 | Arm DOWN = the intake (`m0`) spins by itself at this power (2026-12-07) |
 | `ARM_SL_OFFSET` | 0.14 | sL gets sR + this, so both are in sync (team-set, found on disk 2026-12-11; was 0.03 from Servo Test) |
 | `ARM_SL_REVERSED` / `ARM_SR_REVERSED` | true / false | They face each other, so sL turns the other way |
@@ -115,7 +115,8 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | `START_NAMES` / `START_X_CM` / `START_Y_CM` / `START_HEADING_DEG` | 4 positions | Start positions (LB / RB at INIT); assume an 18 in robot, **measure ours** |
 | `AUTO_POSE_MAX_AGE_S` | 300 | (2026-12-12) Main offers / picks "continue from the auto" only if an auto ended at most this many seconds before INIT |
 | `AUTO_POSE_MATCH_CM` / `_DEG` | 30 / 20 | (2026-12-12) after an auto the Pinpoint is kept without a reset; farther off than this from the auto's last pose = reset to that pose instead |
-| `SHOOT_AIM_TRIM_DEG` | −3 | (2026-12-12; 5 was too much) added to every shooting spot heading; minus = the robot faces more RIGHT. `MainAuto` uses Main's value |
+| `SHOOT_AIM_TRIM_DEG` | −3 | (2026-12-12; 5 was too much) added to the AUDIENCE-cell spot (red C3, blue D4) heading; minus = the robot faces more RIGHT. `MainAuto` uses Main's value |
+| `SHOOT_AIM_TRIM_FAR_DEG` | +1 | (2026-12-12d) the FAR-cell spot (red C4, blue D3), a mirror image of the audience spot: the −3 turned it the wrong way (team: almost nothing went in, 3-5° more LEFT). +1 = 4° left of before; full mirror = +3. Plus = more LEFT. `aimTrimDeg(spot)` picks the trim |
 | `START_DEFAULT_INDEX` | 2 | PIROS 1 shown first |
 | `RED_DRIVER_FORWARD_DEG` / `BLUE_DRIVER_FORWARD_DEG` | 0 / 180 | "Away from the driver" on the field per alliance |
 | `SPOT_X_CM` / `SPOT_Y_CM` / `SPOT_AIM_DEG` | 4 spots | Shooting spots (one per HIVE cell); red audience **(65, 68) / 45°** (the first spot; team chose it again on 2026-12-11 after trying (57, 81) / 38° and (37, 60) / 34°), the others point / mirror images: **measure** |
@@ -140,9 +141,14 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 ## Flower (Main Auto "Auto kamerával", 2026-12-12b, see [[Main Auto]])
 | Name | Value | What it does |
 |---|---|---|
-| `FLOWER_GAP_CM` | 30 | gap between the arm's tip and the flower when the robot stops. **Start safe, lower it step by step** (a hard push can break the flower) |
-| `ARM_REACH_CM` | 20 | how far the arm reaches ahead of the robot's front (team) |
+| `FLOWER_GAP_CM` | −10 | (team: 30 → 5 → 0, then −10 on 2026-12-12d: minus = it presses against the flower until the approach time is up, wheels may slip) gap between the arm's tip and the flower when the robot stops. **Start safe, lower it step by step** (a hard push can break the flower) |
+| `ARM_REACH_CM` | 10 | how far the arm reaches ahead of the robot's front (team; 20 until 2026-12-12c: stopped ~10 cm too far) |
 | `ROBOT_FRONT_CM` | 22.9 | robot center → front edge (18 in robot guess). Measure |
 | `FLOWER_FRONT_FROM_WALL_CM` | 15 | how far the flower sticks out of the wall (guess). Measure |
 | `FLOWER_X_CM` / `FLOWER_Y_CM` / `FLOWER_FACE_DEG` | 4 flowers | where each flower touches the wall, and the heading that faces it |
-| `FLOWER_TIMEOUT_S` | 5 | give up driving to the flower after this long |
+| `FLOWER_TIMEOUT_S` | 5 | give up driving to the line-up point after this long |
+| `FLOWER_LINEUP_EXTRA_CM` | 25 | (2026-12-12c) line-up point: this much farther out than the final point, facing the flower |
+| `FLOWER_APPROACH_POWER` | 0.25 | (2026-12-12c) the slow last bit toward the flower |
+| `FLOWER_APPROACH_TIMEOUT_S` | 3 | (2026-12-12c) slow approach + pressing (pollen rolls in): time up = go on (no error) |
+| `FLOWER_BACK_OUT_POWER` | 0.4 | (2026-12-12d) back straight out of the flower to the line-up point, arm still DOWN |
+| `PARK_LATEST_START_CAMERA_S` | 25 | (2026-12-12d) "Auto kamerával": if still busy at this auto time, skip the rest (back out of the flower first) and park |

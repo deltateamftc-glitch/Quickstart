@@ -1,5 +1,6 @@
 ---
 tags: [how-to]
+updated: 2026-12-15
 ---
 # Deploy to the Robot
 
@@ -12,6 +13,15 @@ How to get new code onto the Control Hub.
 1. Join the robot's Wi-Fi network on the computer.
 2. Double-click **"Connect robot"** on the desktop (or `connect_robot.cmd` in the Quickstart folder).
 3. It should say `connected to 192.168.43.1:5555`.
+
+**On the team laptop it is automatic (since 2026-12-15):** join the robot Wi-Fi, a small window opens by itself, waits for the robot and connects adb ("KESZ" = done). No double-click needed.
+
+> [!important] Leaving the robot Wi-Fi (e.g. to google something)
+> Laptop: double-click **"Robot Wi-Fi elhagyasa"** on the desktop instead of using the Wi-Fi menu: it closes adb, then opens the Wi-Fi list, pick the other network there.
+> Other computer: FIRST double-click **`disconnect_robot.cmd`** (Quickstart folder), THEN switch Wi-Fi. When you come back, run "Connect robot" again.
+> Why: if the laptop just walks away while Android Studio is talking to the robot, the robot's adb got stuck ("offline") until a power cycle. Closing the connection first fixed it (team test, 2026-12-15).
+
+**Still "offline" / can't connect?** Don't restart the robot yet: close Android Studio, double-click **`robot_diag.cmd`**, and send its output to Claude (it is also saved in `robot_diag_log.txt` in your user folder). Step 4b tells whether the robot's adb answers at all.
 
 ## 2. Deploy
 1. In Android Studio, top toolbar: the run configuration dropdown must say **TeamCode**.

@@ -18,6 +18,7 @@ public final class AutoPoseHandoff {
     private static boolean saved = false;
     private static double xCm, yCm, headingDeg;
     private static boolean isRed;
+    private static boolean armDown;   // the ball arm was DOWN at the end (in the flower): Main keeps it DOWN (2026-12-12d)
     private static long savedNanos;
 
     // The auto: once per loop, with a good odometry pose (field cm / deg).
@@ -30,9 +31,15 @@ public final class AutoPoseHandoff {
         saved = true;
     }
 
+    // The auto: whenever it moves the ball arm (true = DOWN).
+    public static void saveArm(boolean down) {
+        armDown = down;
+    }
+
     // Forget it (a new auto starts, or the teleop has used it).
     public static void clear() {
         saved = false;
+        armDown = false;
     }
 
     // Is there a pose from an auto that ended at most maxAgeSeconds ago?
@@ -58,5 +65,9 @@ public final class AutoPoseHandoff {
 
     public static boolean isRed() {
         return isRed;
+    }
+
+    public static boolean armDown() {
+        return armDown;
     }
 }

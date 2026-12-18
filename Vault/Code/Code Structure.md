@@ -1,6 +1,6 @@
 ---
 tags: [code]
-updated: 2026-12-07
+updated: 2026-12-15
 ---
 # Code Structure
 
@@ -44,6 +44,9 @@ teamcode/
 | `FEATURE_LIST.md` | One line per feature |
 | `FTC_HANDOFF.md` | Full history, for Claude |
 | `connect_robot.cmd` | Wi-Fi connect script ([[Deploy to the Robot]]) |
+| `disconnect_robot.cmd` | Run before leaving the robot Wi-Fi ([[Deploy to the Robot]]) |
+| `robot_autoconnect.cmd`, `robot_leave_wifi.cmd` | Laptop: automatic adb connect on the robot Wi-Fi, and the "Robot Wi-Fi elhagyasa" shortcut ([[Deploy to the Robot]]) |
+| `robot_diag.cmd`, `robot_diag_probe.ps1` | Robot connection check when adb is "offline" ([[Deploy to the Robot]]) |
 | `Vault/` | These notes ([[Use This Vault]]) |
 
 Versions (don't change by hand): FTC SDK **12.0.0**, Pedro Pathing **3.0.1**, Android Gradle Plugin **8.13.2**, Gradle **9.1.0**. See [[Upgrade SDK and Pedro]].

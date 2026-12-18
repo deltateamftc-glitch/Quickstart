@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="885" height="935" viewBox="0 0 885 935" font-family="Segoe UI, Arial, sans-serif">
-  <!-- Generated 2026-12-08 from MainTeleOp START_* / SPOT_* (CODE_VERSION 2026-12-07k).
+  <!-- Generated 2026-12-08 from MainTeleOp START_* / SPOT_* (CODE_VERSION 2026-12-07k; KÉK 1 moved 2026-12-12d).
        Scale: 1.6 px per cm, field (0,0) = corner of A1 at (150, 655.2), X right, Y up. -->
   <rect width="885" height="935" fill="#ffffff"/>
   <text x="442.6" y="30" text-anchor="middle" font-size="20" font-weight="bold" fill="#222">Indulási helyek – pálya felülnézetből (a közönség felől nézve)</text>
@@ -94,11 +94,11 @@
   </g>
   <text x="180" y="321" text-anchor="middle" font-size="20" font-weight="bold" fill="#a02b2b">P2</text>
 
-  <g transform="translate(686.5,618.6) rotate(-90)">
+  <g transform="translate(589.0,106.6) rotate(90)">
     <rect x="-36.6" y="-36.6" width="73.2" height="73.2" rx="6" fill="#d3e2f8" stroke="#2f6fd0" stroke-width="3"/>
     <polygon points="34,0 14,-14 14,14" fill="#2f6fd0"/>
   </g>
-  <text x="686.5" y="630" text-anchor="middle" font-size="20" font-weight="bold" fill="#1d4f9c">K1</text>
+  <text x="589.0" y="100" text-anchor="middle" font-size="20" font-weight="bold" fill="#1d4f9c">K1</text>
 
   <g transform="translate(698.6,411.4) rotate(-180)">
     <rect x="-36.6" y="-36.6" width="73.2" height="73.2" rx="6" fill="#d3e2f8" stroke="#2f6fd0" stroke-width="3"/>
@@ -120,7 +120,7 @@
     <text x="70" y="766" font-size="12" fill="#555">X 91 cm, Y 23 cm, 90° (a közönségtől el)  ← ez jelenik meg elsőként INIT-ben</text>
     <text x="40" y="790"><tspan font-weight="bold" fill="#a02b2b">P2 = PIROS 2:</tspan> piros oldalfal, A4 (a virág és a töltőzóna között, eleje a pálya közepe felé)</text>
     <text x="70" y="808" font-size="12" fill="#555">X 23 cm, Y 213 cm, 0° (a kék fal felé)</text>
-    <text x="40" y="832"><tspan font-weight="bold" fill="#1d4f9c">K1 = KÉK 1:</tspan> közönség felőli fal, F1 sarok (eleje a pálya felé)</text>
+    <text x="40" y="832"><tspan font-weight="bold" fill="#1d4f9c">K1 = KÉK 1:</tspan> hátsó fal, E6 (a kék kert mellett, eleje a közönség felé) = PIROS 1 180°-kal elforgatva (2026-12-12d)</text>
     <text x="70" y="850" font-size="12" fill="#555">X 335 cm, Y 23 cm, 90° (a közönségtől el)</text>
     <text x="40" y="874"><tspan font-weight="bold" fill="#1d4f9c">K2 = KÉK 2:</tspan> kék oldalfal, F3 (a töltőzóna és a virág között, eleje a pálya közepe felé)</text>
     <text x="70" y="892" font-size="12" fill="#555">X 343 cm, Y 152 cm, 180° (a piros fal felé)</text>
