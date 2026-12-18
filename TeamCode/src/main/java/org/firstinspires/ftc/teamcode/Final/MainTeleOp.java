@@ -84,7 +84,7 @@ public class MainTeleOp extends LinearOpMode {
     // Shown at the top of the Driver Station telemetry, so you can see which version is really on the robot.
     // Change it whenever you change this file (date + a few words about what is new).
     // (The line itself is commented out in the telemetry for now, "TELEMETRY_OFF".)
-    static final String CODE_VERSION = "UPDATED VERSION 2026-12-18b: new ball counter (baseline + rise, m3 pulls in ball 1 and 2, stop at 4, no 5-ball push-out)";
+    static final String CODE_VERSION = "UPDATED VERSION 2026-12-18c: new ball counter (current read 10x a second, baseline + rise, m3 pulls in ball 1 and 2, stop at 4, no 5-ball push-out)";
 
     // ---------------------------------------------------------------- driving
     static final Rev9AxisImuOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =
@@ -188,8 +188,8 @@ public class MainTeleOp extends LinearOpMode {
     // m3 and m1 run on plain power (no encoder). Their encoder ports were the odometry pods' until 2026-12-07.
     static final double INTAKE_POWER = 0.7;              // m0 only during pickup, forward (+) = pulling balls in
     // m0 current readout (2026-12-15): telemetry "intake m0 current". Current is NOT in the bulk read (every read is
-    // an extra trip to the Expansion Hub), so it is only read this often, to keep the loop fast (5x a second, team).
-    static final double INTAKE_CURRENT_READ_S = 0.2;
+    // an extra trip to the Expansion Hub), so it is only read this often, to keep the loop fast (10x a second since 2026-12-18, was 5x: one read takes only 0.3 ms).
+    static final double INTAKE_CURRENT_READ_S = 0.1;
     // BALL COUNTER (2026-12-15, new method 2026-12-18, teamcode/BallCounter.java): counts the balls one by one. It
     // measures m0's current as a baseline; if the current goes up and is STILL up 0.5 s later, a ball came in (a short
     // spike, e.g. hitting the wall, doesn't count). After ball 1 and 2 the 2nd stage (m3) pulls it in for 0.3 s, then it
@@ -1391,7 +1391,7 @@ public class MainTeleOp extends LinearOpMode {
                 m0Power = INTAKE_POWER;     // pickup: only the 1st stage, the 2nd and 3rd stay still
             }
             loopMap.mark("intake logic");   // LOOP MAP
-            // m0's current, 5x a second (INTAKE_CURRENT_READ_S; not in the bulk read, each read is a hub trip).
+            // m0's current, 10x a second (INTAKE_CURRENT_READ_S; not in the bulk read, each read is a hub trip).
             boolean freshIntakeAmps = false;
             if (intakeCurrentTimer.seconds() >= INTAKE_CURRENT_READ_S) {
                 long readStart = System.nanoTime();

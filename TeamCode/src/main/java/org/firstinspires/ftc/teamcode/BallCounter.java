@@ -21,7 +21,7 @@ import java.util.Collections;
  *
  * It starts from 0, so the robot must be EMPTY when the counting starts (after a shot / flush).
  * What it can't see (yet): 2 balls that come in at the same moment count as one, and so does a ball that comes in while
- * it is still checking / pulling in / measuring after the one before: they must come about 2 s apart. 5-ball detection: removed for now (team), later.
+ * it is still checking / pulling in / measuring after the one before: they must come about 1.8 s apart. 5-ball detection: removed for now (team), later.
  *
  * assume(n) = a known count without measuring (ASSUMED): the auto's 4 preloaded balls, 0 after a shot.
  *
@@ -45,7 +45,7 @@ public class BallCounter {
     public static final double CHECK_S = 0.5;        // the current went up: look again this much later (a spike is gone by then)
     public static final double START_SETTLE_S = 0.6; // after m0 (re)starts: its start-up current is not used
     public static final double PULL_SETTLE_S = 0.4;  // after m3's pull: the same
-    public static final int BASELINE_READINGS = 3;   // the baseline = the median of this many readings (0.2 s apart)...
+    public static final int BASELINE_READINGS = 3;   // the baseline = the median of this many readings (0.1 s apart)...
     public static final double BASELINE_SPREAD_AMPS = 0.10;   // ...that are this close to each other (= the current is calm)
     public static final double BASELINE_MAX_S = 2.0; // never calm: take the median anyway after this long
     // The current stays below the baseline this much, this long: the baseline follows it down (the ball rolled farther in,

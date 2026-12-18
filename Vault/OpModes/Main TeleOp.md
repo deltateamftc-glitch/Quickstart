@@ -31,7 +31,7 @@ Since 2026-12-15f it is built and sent only **10x a second** (`TELEMETRY_PERIOD_
 - **loop**: loops per second and the slowest loop in the last second (back since 2026-12-07)
 - **loop map** (2026-12-15d): the 4 biggest parts of the loop in ms (full list every 2 s in the robot log, tag `LoopMap`, see [[Loop Map]])
 - **shooter**: real rpm, target, AT SPEED
-- **intake m0 current** (2026-12-15): the 1st intake wheel's current in amps, the peak since START, the battery volts and how long the read took (read 5x a second, `INTAKE_CURRENT_READ_S` 0.2)
+- **intake m0 current** (2026-12-15): the 1st intake wheel's current in amps, the peak since START, the battery volts and how long the read took (read 10x a second, `INTAKE_CURRENT_READ_S` 0.1 since 2026-12-18)
 - **balls** (2026-12-15): the ball counter (see [[Intake]]): count + baseline + amps of the next ball, "ball or spike?", "m3 pulls it in", "FULL, intake stopped", or "counter OFF", or "not counting until the first shot"
 - **AprilTag aim** + one line per tag group in view (camera UP): distance / bearing / tag yaw
 - **start**: the chosen start position
@@ -54,7 +54,7 @@ Everything else (version line, intake, heading, turning mode, ball arm, camera, 
 ## Version line
 `CODE_VERSION` in the code: **change it whenever you change the file** (date + a few words). It is not shown on the DS right now (`TELEMETRY_OFF`); remove the `//` in front of `telemetry.addLine(CODE_VERSION)` to see it again.
 
-Current: `UPDATED VERSION 2026-12-18b: new ball counter (baseline + rise, m3 pulls in ball 1 and 2, stop at 4, no 5-ball push-out)`
+Current: `UPDATED VERSION 2026-12-18c: new ball counter (current read 10x a second, baseline + rise, m3 pulls in ball 1 and 2, stop at 4, no 5-ball push-out)`
 
 ## DS config needs
 `mec0-3`, `m0`, `m1`, `m2`, `m3`, `sL`, `sR`, `s2L`, `s2R`, `imu`, `Webcam 1`. Missing any → INIT fails. `pinpoint` (goBILDA Pinpoint) is optional: without it the telemetry says "odometry NOT FOUND". See [[Robot Configuration]].

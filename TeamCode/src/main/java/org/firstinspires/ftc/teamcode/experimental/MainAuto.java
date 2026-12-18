@@ -91,7 +91,7 @@ import java.util.Set;
 @Autonomous(name = "Auto kamerával", group = "Auto", preselectTeleOp = "Main TeleOp")
 public class MainAuto extends LinearOpMode {
 
-    static final String CODE_VERSION = "MAIN AUTO 2026-12-18b: new ball counter (baseline + rise, m3 pulls in ball 1 and 2, stop at 4); laptop + PC merged";
+    static final String CODE_VERSION = "MAIN AUTO 2026-12-18c: new ball counter (current read 10x a second, baseline + rise, m3 pulls in ball 1 and 2, stop at 4); laptop + PC merged";
 
     // true = "Auto kamerával" (tip check with the camera, second shot); MainAutoNoCamera returns false.
     protected boolean useCamera() {
@@ -141,9 +141,9 @@ public class MainAuto extends LinearOpMode {
     // preloaded balls (they sit deep in the robot, the current can't see them, so no check), every shot = 0 balls.
     // While m0 picks up after a shot it counts each lasting rise of m0's current as a ball, m3 pulls in ball 1 and 2; at 4
     // m0 stops (FULL), and the pickup steps that are left (Step.pickup) are skipped: on to the next part.
-    // Balls that come in faster than about one per 2 s can be missed (likely in the garden row); then it just finishes the pickup steps.
+    // Balls that come in faster than about one per 1.8 s can be missed (likely in the garden row); then it just finishes the pickup steps.
     static final boolean BALL_COUNT_ON = true;
-    static final double INTAKE_CURRENT_READ_S = 0.2;   // same as Main: m0's current is read 5x a second
+    static final double INTAKE_CURRENT_READ_S = 0.1;   // same as Main: m0's current is read 10x a second
     static final double M0_SHOOT_POWER = 0.7;   // feeding the shooter: all three stages
     static final double M3_SHOOT_POWER = 1.0;   // full power since 2026-12-11 (balls jammed side by side at 0.7)
     static final double M1_SHOOT_POWER = 1.0;   // 0.5 until 12-10, 0.7 until 12-11, now full (same as Main)

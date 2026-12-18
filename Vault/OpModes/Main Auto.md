@@ -45,7 +45,7 @@ The same [[Intake]] ball counter as Main (`teamcode/BallCounter`, from `m0`'s cu
 - Every shot = **0 balls** (no measuring while feeding).
 - The pickup after a shot counts from 0 (0.6 s after `m0` starts). The tip check's `m0` pause = it counts again 0.6 s after `m0` restarts.
 - Ball 1 and 2: `m3` pulls them in (1.0, 0.3 s). **4 balls** = `m0` stops (FULL), and the garden **pickup steps that are left are skipped** (line up, down to the wall, along the row, wait), on to "back out". `m0` stays stopped until the next shot.
-- Balls less than ~2 s apart are missed (likely in the garden row): then it doesn't reach 4 and just finishes the pickup steps.
+- Balls less than ~1.8 s apart are missed (likely in the garden row): then it doesn't reach 4 and just finishes the pickup steps.
 - Switch: `BALL_COUNT_ON`. Telemetry "balls" (+ "FULL at .. s: skipped .. pickup steps"); robot log tag MainAuto.
 
 ## How it works

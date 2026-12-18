@@ -202,3 +202,4 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] Write down the baseline and the amps at every ball (or pull the robot log for Claude): is 0.15 A (`RISE_AMPS`) right?
 - [ ] Hit the wall without a ball: still 0 ("spikes ignored"). Drive around fast: still 0
 - [ ] Balls quickly after each other: how close can they come before one is missed?
+- [ ] 12-18c: current read 10x a second: the "loop" rate did not drop noticeably

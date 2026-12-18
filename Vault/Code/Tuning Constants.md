@@ -10,7 +10,7 @@ The numbers you're most likely to change, all at the **top of `Final/MainTeleOp.
 | Constant | Value | What it does |
 |---|---|---|
 | `INTAKE_POWER` | 0.7 | Pickup power (only `m0`, the 1st stage) |
-| `INTAKE_CURRENT_READ_S` | 0.2 | How often (s) Main reads `m0`'s current for the telemetry (2026-12-15); each read is an extra hub trip, not part of the bulk read |
+| `INTAKE_CURRENT_READ_S` | 0.1 | (0.2 until 2026-12-18; a read takes 0.3 ms) How often (s) Main and the autos read `m0`'s current for the ball counter + telemetry (2026-12-15); each read is an extra hub trip, not part of the bulk read |
 | `DRIVE_POWER_SEND_STEP` / `SHOOTER_POWER_SEND_STEP` | 0.01 / 0.005 | Main sends a new drive / shooter motor power only when it moved this much (exact 0 and ±1 always); each send is ~2 ms of hub time (2026-12-15f) |
 | `TELEMETRY_PERIOD_S` | 0.1 | Main builds and sends the telemetry (DS + Panels) only this often (2026-12-15f) |
 | `BALL_COUNT_AT_START` | true | Main: the ball counter is on from START (DPAD RIGHT switches it) |
