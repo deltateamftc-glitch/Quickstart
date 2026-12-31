@@ -4,6 +4,8 @@ updated: 2026-12-16
 ---
 # Auto Shooting
 
+The version that shoots from anywhere (2026-12-31): [[Shoot Anywhere TeleOp]].
+
 In [[Main TeleOp]] since 2026-12-07j (untested on the robot). Code: `Final/MainTeleOp.java` (search "AUTOMATIC SHOOTING") and `teamcode/PedroOdometry.java` (the position, from Pedro Pathing, since 2026-12-08).
 
 ## What the driver does

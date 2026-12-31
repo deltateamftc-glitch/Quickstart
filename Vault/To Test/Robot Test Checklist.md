@@ -1,10 +1,20 @@
 ---
 tags: [todo, untested]
-updated: 2026-12-16
+updated: 2026-12-31
 ---
 # Robot Test Checklist
 
 Everything that compiles but hasn't been tried on the robot yet. Tick the box when it works (click it in reading view), then drop "(untested)" in `FEATURE_LIST.md` and the feature's note.
+
+## Shooting from anywhere ([[Shoot Anywhere TeleOp]], 2026-12-31)
+- [ ] FIRST: slip measurement (Main, 2450 rpm, DPAD UP, open floor, 5 balls): distance to the first touch of the floor → `ShotMap.RPM_SCALE`
+- [ ] Balls really leave over the front (intake side): `SHOOTER_DIRECTION_DEG` 0
+- [ ] DS line "from here": drive around, % / rpm / deg change with the place; the wheel follows the rpm
+- [ ] RT at (102, 74), then at (90, 110), then ~2.5 m away: turns, waits for the rpm, balls go in. All short / all long → `RPM_SCALE`; all left / right → `AIM_TRIM_DEG`
+- [ ] RT outside the zone (beside the HIVE): drives to the nearest zone point, stops, shoots
+- [ ] Push while feeding: feeding pauses, no driving back, turns to the HIVE again, finishes. Push out of the zone: drives back in
+- [ ] AprilTag correction from other places than (102, 74): "AprilTag correction" line stays small and sensible
+- [ ] Battery / motor sound OK while the rpm changes during driving
 
 ## Auto shooting, start positions, speed modes ([[Auto Shooting]], 2026-12-07j)
 - [ ] INIT: LB / RB go through KÉK POZ 1, KÉK POZ 2, PIROS POZ 1, PIROS POZ 2 on the DS; nothing moves
