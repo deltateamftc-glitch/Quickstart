@@ -14,6 +14,8 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] RT outside the zone (beside the HIVE): drives to the nearest zone point, stops, shoots
 - [ ] Push while feeding: feeding pauses, no driving back, turns to the HIVE again, finishes. Push out of the zone: drives back in
 - [ ] AprilTag correction from other places than (102, 74): "AprilTag correction" line stays small and sensible
+- [ ] After an RT shot with an AprilTag correction, measure the robot's center from the red wall (X) and the audience wall (Y) with a tape and compare with "field pos". The Springphy simulator says the correction is about 1 cm (X) and 3-4 cm (Y) off (`RED_NEAR_TAG_X/Y_CM` 149.4 / 136.4). Change it only if the tape says so too (Main and "Auto kamerával" use the same numbers)
+- [ ] RT from far, about (91, 39): does the camera see the tags? In the simulator it saw none and waited 0.7 s for nothing. If the same on the robot: a distance limit in `tagsInPicture`
 - [ ] Battery / motor sound OK while the rpm changes during driving
 - [ ] Two + two (first DPAD DOWN 1 s with an EMPTY robot): 1 ball = `m0` spins on; 2nd ball = `m3` pulls 0.3 s, `m0` spins on; 3rd = spins on; 4th = `m0` stops
 - [ ] Two + two, 4 balls at once: two pulled in, two stay at `m0`, it stops. Does the pull bring only two, and none into the shooter?
