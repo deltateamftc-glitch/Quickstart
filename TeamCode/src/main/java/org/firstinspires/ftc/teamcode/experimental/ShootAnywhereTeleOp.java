@@ -96,7 +96,7 @@ public class ShootAnywhereTeleOp extends LinearOpMode {
     // Shown at the top of the Driver Station telemetry, so you can see which version is really on the robot.
     // Change it whenever you change this file (date + a few words about what is new).
     // (The line itself is commented out in the telemetry for now, "TELEMETRY_OFF".)
-    static final String CODE_VERSION = "UPDATED VERSION 2026-12-31: shoot from anywhere (copy of Main 2026-12-18h)";
+    static final String CODE_VERSION = "UPDATED VERSION 2026-12-31b: shoot from anywhere; ball counter two + two";
 
     // ---------------------------------------------------------------- driving
     static final Rev9AxisImuOrientationOnRobot.LogoFacingDirection LOGO_DIRECTION =
@@ -209,6 +209,8 @@ public class ShootAnywhereTeleOp extends LinearOpMode {
     // (2026-12-18h). 4 balls = m0 stops (FULL). No 5-ball push-out for now. Shooting or a DPAD DOWN flush of 1 s or more =
     // 0 balls again. DPAD RIGHT = counter on / off during the match (off = m0 always picks up, like before).
     // Short buzz = full / counter on, long buzz = counter off.
+    // TWO + TWO (2026-12-31, team, only here): ball 1: m0 spins on. Ball 2 (or more at once): m3 pulls 0.3 s, two go in.
+    // Then m0 is looked at again as if empty: 1 ball there = it spins on, 2 balls there = m0 stops (4 balls in all).
     static final boolean BALL_COUNT_AT_START = true;
     // A flush SHORTER than this only loosens the balls, the robot is not empty (2026-12-18h): the count stays, and no second
     // pull. If it had stopped (FULL), it goes on from 3, so one more ball may come in. Before, it counted from 0 and
@@ -825,7 +827,7 @@ public class ShootAnywhereTeleOp extends LinearOpMode {
         double intakeAmps = 0;
         double intakePeakAmps = 0;   // highest since START
         double intakeCurrentReadMs = 0;   // how long the last current read took (it is not in the bulk read)
-        BallCounter ballCounter = new BallCounter();   // ball count from m0's current (2026-12-15)
+        BallCounter ballCounter = new BallCounter(true);   // ball count from m0's current; true = TWO + TWO (2026-12-31)
         boolean ballCountOn = BALL_COUNT_AT_START;     // DPAD RIGHT switches it
         boolean ballCountArmed = !BALL_COUNT_WAITS_FOR_FIRST_SHOT;   // false = waiting for the first shot / flush
         double flushStartS = Double.NaN;               // DPAD DOWN held since then (NaN = not held)

@@ -28,6 +28,11 @@ import java.util.Collections;
  * It starts from 0, so the robot must be EMPTY when the counting starts (after a shot / flush).
  * What it can't see: pushing the wall longer than about 0.6 s looks like a ball. 5-ball push-out: removed for now (team).
  *
+ * TWO + TWO (2026-12-31, team; only Main TeleOp 2, new BallCounter(true); Main and the autos keep the above): after the
+ * pull 2 balls are inside, and it looks at m0 once more, compared with the EMPTY current: nothing or 1 ball there = m0
+ * spins on, 2 balls there = FULL, m0 stops. So 4 at once, even if they were first counted as only 2 or 3: two are pulled
+ * in, two stay at m0, stop. If a pulled ball still leans on m0, it stops one ball too early: then raise PULL_S a bit.
+ *
  * assume(n) = a known count without measuring (ASSUMED): the auto's 4 preloaded balls, 0 after a shot.
  *
  * The class has no hardware: the OpMode reads the current, gives it to update(), and sets m0 to m0Power() and the
@@ -69,6 +74,7 @@ public class BallCounter {
         ASSUMED         // a known count, not measured (auto: 4 preloaded, 0 after a shot); m0 as the OpMode wants
     }
 
+    private final boolean twoPlusTwo;         // see TWO + TWO at the top
     private State state = State.SETTLING;
     private double stateStart = Double.NaN;   // when the current state started (seconds, the caller's clock)
     private double settleS = START_SETTLE_S;  // how long this SETTLING lasts
@@ -86,6 +92,14 @@ public class BallCounter {
     private double decidedAmps = 0;           // the current the last ball / spike decision was made on
     private int spikes = 0;                   // rises that were not a ball (telemetry)
     private boolean changed = false;          // the state changed in the last call (for a buzz / log)
+
+    public BallCounter() {
+        this(false);
+    }
+
+    public BallCounter(boolean twoPlusTwo) {
+        this.twoPlusTwo = twoPlusTwo;
+    }
 
     /** m0 is not picking up (shooting, flush, off): the robot is empty (0 balls) and everything is measured again. */
     public void reset(double nowS) {
@@ -135,8 +149,14 @@ public class BallCounter {
         }
         if (freshAmps && overloaded(nowS, amps)) {
             decidedAmps = amps;
-            count = FULL_COUNT;
-            setState(State.FULL, nowS);
+            overloadSince = Double.NaN;
+            if (twoPlusTwo && !pullDone) {
+                count = Math.max(count, PULL_AT_COUNT);
+                setState(State.PULLING, nowS);
+            } else {
+                count = FULL_COUNT;
+                setState(State.FULL, nowS);
+            }
             return;
         }
         double inState = nowS - stateStart;
@@ -206,9 +226,11 @@ public class BallCounter {
     }
 
     // With 2+ balls counted: has the current been as high as with 4 balls for OVERLOAD_S without a break?
+    // TWO + TWO: with a ball counted, as high as with 2 balls at m0 (the most it should ever hold).
     private boolean overloaded(double nowS, double amps) {
-        boolean high = state != State.FULL && state != State.ASSUMED && state != State.PULLING && count >= 2
-                && amps >= emptyAmps + BALL_RISE_AMPS[FULL_COUNT - 1];   // (false while emptyAmps is NaN)
+        boolean high = state != State.FULL && state != State.ASSUMED && state != State.PULLING
+                && count >= (twoPlusTwo ? 1 : 2)
+                && amps >= emptyAmps + BALL_RISE_AMPS[twoPlusTwo ? PULL_AT_COUNT - 1 : FULL_COUNT - 1];   // (false while emptyAmps is NaN)
         if (!high) {
             overloadSince = Double.NaN;
             return false;
@@ -245,7 +267,8 @@ public class BallCounter {
     // up again since the pull (lowAmps), or if more balls lean on m0 than were counted at all.
     private void measured(double nowS, double amps) {
         if (count > 0) {
-            int seen = pulled ? Math.max(ballsFor(amps - emptyAmps), count + ballsFor(amps - lowAmps)) : settled + ballsFor(amps - baselineAmps);   // (NaN = 0 balls)
+            int seen = pulled && twoPlusTwo ? PULL_AT_COUNT + ballsFor(amps - emptyAmps)
+                    : pulled ? Math.max(ballsFor(amps - emptyAmps), count + ballsFor(amps - lowAmps)) : settled + ballsFor(amps - baselineAmps);   // (NaN = 0 balls)
             pulled = false;
             count = Math.min(FULL_COUNT, Math.max(count, seen));
             if (count >= PULL_AT_COUNT && !pullDone) {

@@ -15,6 +15,8 @@ Everything that compiles but hasn't been tried on the robot yet. Tick the box wh
 - [ ] Push while feeding: feeding pauses, no driving back, turns to the HIVE again, finishes. Push out of the zone: drives back in
 - [ ] AprilTag correction from other places than (102, 74): "AprilTag correction" line stays small and sensible
 - [ ] Battery / motor sound OK while the rpm changes during driving
+- [ ] Two + two (first DPAD DOWN 1 s with an EMPTY robot): 1 ball = `m0` spins on; 2nd ball = `m3` pulls 0.3 s, `m0` spins on; 3rd = spins on; 4th = `m0` stops
+- [ ] Two + two, 4 balls at once: two pulled in, two stay at `m0`, it stops. Does the pull bring only two, and none into the shooter?
 
 ## Auto shooting, start positions, speed modes ([[Auto Shooting]], 2026-12-07j)
 - [ ] INIT: LB / RB go through KÉK POZ 1, KÉK POZ 2, PIROS POZ 1, PIROS POZ 2 on the DS; nothing moves

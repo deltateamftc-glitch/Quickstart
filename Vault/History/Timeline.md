@@ -91,3 +91,4 @@ What happened when, 2026–27 season. The full detail is in `FTC_HANDOFF.md`.
 - **12-18** (night) The 3rd stage turning backwards made the ball roll out; its encoder is plugged in now and it holds its place instead (`WheelHold`, [[Intake]]). Simulated, untested.
 - **12-18** (night, later) Ball counter: it sometimes stopped at 3, and after a short flush it pulled with 3 balls inside, into the shooter. Now `m3` pulls only once, when ball 2 is in, and a flush under 1 s keeps the count ([[Intake]]). Simulated, untested.
 - **12-31** Copy of Main that shoots from anywhere: heading and rpm from the simulator's map, 85 % zone ([[Shoot Anywhere TeleOp]]). Main unchanged. Simulated, untested.
+- **12-31** (later) Main TeleOp 2: ball counter "two + two": pull two in, stop when two more are at `m0` ([[Shoot Anywhere TeleOp]]). Simulated, untested.

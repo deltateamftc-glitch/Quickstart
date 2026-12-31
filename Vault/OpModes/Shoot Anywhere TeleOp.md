@@ -6,7 +6,7 @@ updated: 2026-12-31
 ---
 # Shoot Anywhere TeleOp
 
-DS "Main TeleOp 2 (lövés bárhonnan)", group Final. A full copy of [[Main TeleOp]] (2026-12-18h) where only the automatic shooting is different. Main is untouched: if this doesn't work out, start "Main TeleOp" instead. The autos preselect "Main TeleOp", so after an auto **choose this one by hand** (it continues from the auto's position just like Main).
+DS "Main TeleOp 2 (lövés bárhonnan)", group Final. A full copy of [[Main TeleOp]] (2026-12-18h) where the automatic shooting and the ball counter's last step are different. Main is untouched: if this doesn't work out, start "Main TeleOp" instead. The autos preselect "Main TeleOp", so after an auto **choose this one by hand** (it continues from the auto's position just like Main).
 
 ## What RIGHT TRIGGER does here
 1. **In the shooting zone** (at least 85 % of the balls go in): the robot stops where it is, turns to the HIVE, and shoots with the rpm for that place.
@@ -20,6 +20,13 @@ The shooter wheel follows the robot's place all match long (at most 800 rpm per 
 It can't see which cell is up: like in Main, shoot from the side whose cell is up.
 
 ![[shooting_zone_rpm.png]]
+
+## Pickup: two + two (2026-12-31b)
+1. Ball 1 comes in: `m0` (1st stage) spins on.
+2. Ball 2, or more at once: `m3` (2nd stage) pulls once for 0.3 s, two balls go in.
+3. `m0` is looked at again, compared with its empty current: nothing or 1 ball there = it spins on; **2 balls there = `m0` stops** (short buzz). 4 balls in all.
+
+Counting starts only after the first shot or a DPAD DOWN flush of 1 s, like in Main ([[Intake]]). If it stops with 3 balls, a pulled ball still leans on `m0`: raise `BallCounter.PULL_S` 0.3 → 0.4 (0.2 was not enough, 0.7 too much on 2026-12-15; Main and the autos use the same number).
 
 ## Where the numbers come from
 `teamcode/ShotMapData.java` (generated) = the HIVE Shot Planner simulator's map, every 10 cm: rpm, heading, chance. `teamcode/ShotMap.java` works out the places in between, the other three cells (mirror images) and the nearest zone point. Simulator inputs: 75° backspin, Ø96 mm wheel, inertia 1.9 lb·in² (two goBILDA flywheels + the Rhino wheel), exit 24.2 cm high and 16.4 cm behind the center (CAD). **Not measured yet:** wheel slip (assumed none), bounce, grip, drag, spin lift, our real errors.
